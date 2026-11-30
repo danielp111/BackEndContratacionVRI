@@ -38,20 +38,20 @@ class UsuarioRestControllerTest extends PruebaIntegracionBase {
     @Test
     void soloAceptaCorreosDeLaUniversidad() throws Exception {
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new UsuarioDTOPeticion("juan@gmail.com", "Juan", Rol.CONSULTA))))
+                        .content(json.writeValueAsString(new UsuarioDTOPeticion("juan@gmail.com", "Juan", Rol.VICERRECTOR))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.correo").value("El correo debe ser del dominio @unicauca.edu.co"));
 
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new UsuarioDTOPeticion("juan@unicauca.edu.co.evil.com", "Juan", Rol.CONSULTA))))
+                        .content(json.writeValueAsString(new UsuarioDTOPeticion("juan@unicauca.edu.co.evil.com", "Juan", Rol.VICERRECTOR))))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void rechazaCorreoRepetidoSinImportarMayusculas() throws Exception {
-        crear(URL, new UsuarioDTOPeticion("ana@unicauca.edu.co", "Ana", Rol.FINANCIERO));
+        crear(URL, new UsuarioDTOPeticion("ana@unicauca.edu.co", "Ana", Rol.VICERRECTOR));
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new UsuarioDTOPeticion("ANA@unicauca.edu.co", "Ana 2", Rol.CONSULTA))))
+                        .content(json.writeValueAsString(new UsuarioDTOPeticion("ANA@unicauca.edu.co", "Ana 2", Rol.VICERRECTOR))))
                 .andExpect(status().isConflict());
     }
 
@@ -65,7 +65,7 @@ class UsuarioRestControllerTest extends PruebaIntegracionBase {
                 .fechaIngreso(LocalDate.of(2024, 1, 1)).build());
 
         mvc.perform(put(URL + "/" + id).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new UsuarioDTOPeticion("abog@unicauca.edu.co", "Abogado", Rol.CONSULTA))))
+                        .content(json.writeValueAsString(new UsuarioDTOPeticion("abog@unicauca.edu.co", "Abogado", Rol.VICERRECTOR))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigoError").value("GC-0004"));
 
@@ -78,12 +78,12 @@ class UsuarioRestControllerTest extends PruebaIntegracionBase {
 
     @Test
     void noPermiteCambiarCorreoDeCuentaYaVinculadaAGoogle() throws Exception {
-        UsuarioEntity u = usuario("vinculado@unicauca.edu.co", Rol.CONSULTA);
+        UsuarioEntity u = usuario("vinculado@unicauca.edu.co", Rol.VICERRECTOR);
         u.setGoogleId("1234567890");
         usuarioRepositorio.save(u);
 
         mvc.perform(put(URL + "/" + u.getId()).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new UsuarioDTOPeticion("otro@unicauca.edu.co", "X", Rol.CONSULTA))))
+                        .content(json.writeValueAsString(new UsuarioDTOPeticion("otro@unicauca.edu.co", "X", Rol.VICERRECTOR))))
                 .andExpect(status().isBadRequest());
 
         mvc.perform(get(URL + "/" + u.getId())).andExpect(jsonPath("$.vinculadoConGoogle").value(true));
@@ -96,7 +96,8 @@ class UsuarioRestControllerTest extends PruebaIntegracionBase {
         usuario("c@unicauca.edu.co", Rol.ADMIN);
 
         mvc.perform(get(URL).param("rol", "ABOGADO")).andExpect(jsonPath("$", hasSize(2)));
-        mvc.perform(get(URL).param("rol", "ADMIN").param("activo", "true")).andExpect(jsonPath("$", hasSize(1)));
-        mvc.perform(get(URL)).andExpect(jsonPath("$", hasSize(3)));
+        // Más el ADMIN con el que corren las pruebas.
+        mvc.perform(get(URL).param("rol", "ADMIN").param("activo", "true")).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get(URL)).andExpect(jsonPath("$", hasSize(4)));
     }
 }

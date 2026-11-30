@@ -40,6 +40,12 @@ services:
       DB_NAME: ${DB_NAME:-contratacion_vri}
       DB_USER: ${DB_USER:-vri}
       DB_PASSWORD: ${DB_PASSWORD:-vri_dev_2026}
+      CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:4200}
+      # Inicio de sesión (ver .env.ejemplo). El perfil dev acepta tokens locales si hay clave en .env.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-25214454046-i2uktrrb8nuo3dqnufnssb3qrfd3769u.apps.googleusercontent.com}
+      VRI_ADMIN_INICIAL: ${VRI_ADMIN_INICIAL:-danielp@unicauca.edu.co}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      VRI_CLAVE_TOKENS_LOCALES: ${VRI_CLAVE_TOKENS_LOCALES:-}
     ports:
       - "${SERVER_PORT:-8080}:8080"
 

@@ -13,6 +13,7 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.Pag
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.PagoDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
+import co.edu.unicauca.contratacionvri.seguridad.UsuarioActual;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -27,6 +28,7 @@ public class PagoServicio {
 
     private final PagoRepositorio repositorio;
     private final ContratoDetalleSoporte soporte;
+    private final UsuarioActual usuarioActual;
 
     public List<PagoDTORespuesta> listar(Long contratoId) {
         soporte.contrato(contratoId);
@@ -42,8 +44,7 @@ public class PagoServicio {
                     + contrato.getNumero() + " está " + contrato.getEstado());
         }
         validarFecha(contrato, p);
-        // El inicio de sesión aún no existe: quién lo registró queda nulo.
-        PagoEntity pago = new PagoEntity(contrato, repositorio.ultimoNumero(contratoId) + 1, null);
+        PagoEntity pago = new PagoEntity(contrato, repositorio.ultimoNumero(contratoId) + 1, usuarioActual.referencia());
         pago.setValor(p.getValor());
         pago.setFecha(p.getFecha());
         repositorio.save(pago);

@@ -1,0 +1,3533 @@
+{
+  "info": {
+    "name": "Contratación VRI - Autenticación y permisos",
+    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle y observaciones; no toca los ajenos, ni pagos, ni cierre, ni maestros); VICERRECTOR de solo lectura; ADMIN que reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados y un vicerrector de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados y los usuarios.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "claveTokens",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "clientId",
+      "value": "25214454046-i2uktrrb8nuo3dqnufnssb3qrfd3769u.apps.googleusercontent.com"
+    },
+    {
+      "key": "sufijo",
+      "value": ""
+    },
+    {
+      "key": "anio",
+      "value": ""
+    },
+    {
+      "key": "adminId",
+      "value": ""
+    },
+    {
+      "key": "adminCorreo",
+      "value": ""
+    },
+    {
+      "key": "adminNombre",
+      "value": ""
+    },
+    {
+      "key": "ccId",
+      "value": ""
+    },
+    {
+      "key": "seguimientoSupervisorId",
+      "value": ""
+    },
+    {
+      "key": "noPactadoId",
+      "value": ""
+    },
+    {
+      "key": "fuenteId",
+      "value": ""
+    },
+    {
+      "key": "claseId",
+      "value": ""
+    },
+    {
+      "key": "rubroId",
+      "value": ""
+    },
+    {
+      "key": "dependenciaId",
+      "value": ""
+    },
+    {
+      "key": "ordenadorId",
+      "value": ""
+    },
+    {
+      "key": "codigoSerie",
+      "value": ""
+    },
+    {
+      "key": "serieId",
+      "value": ""
+    },
+    {
+      "key": "tipoId",
+      "value": ""
+    },
+    {
+      "key": "contratistaId",
+      "value": ""
+    },
+    {
+      "key": "supervisorTerceroId",
+      "value": ""
+    },
+    {
+      "key": "usuarioAbogadoId",
+      "value": ""
+    },
+    {
+      "key": "abogadoId",
+      "value": ""
+    },
+    {
+      "key": "usuarioOtroId",
+      "value": ""
+    },
+    {
+      "key": "otroAbogadoId",
+      "value": ""
+    },
+    {
+      "key": "contratoAjenoId",
+      "value": ""
+    },
+    {
+      "key": "contratoPropioId",
+      "value": ""
+    },
+    {
+      "key": "viceId",
+      "value": ""
+    },
+    {
+      "key": "tokenPrueba",
+      "value": ""
+    },
+    {
+      "key": "tokenAbogado",
+      "value": ""
+    },
+    {
+      "key": "tokenOtro",
+      "value": ""
+    },
+    {
+      "key": "tokenVice",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Preparación (ADMIN)",
+      "item": [
+        {
+          "name": "0.1 Quién soy (ADMIN del token)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('sufijo', Date.now().toString().slice(-8));",
+                  "pm.collectionVariables.set('anio', new Date().getFullYear());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const yo = pm.response.json();",
+                  "pm.test('Es ADMIN', () => pm.expect(yo.rol).to.eql('ADMIN'));",
+                  "pm.collectionVariables.set('adminId', yo.id);",
+                  "pm.collectionVariables.set('adminCorreo', yo.correo);",
+                  "pm.collectionVariables.set('adminNombre', yo.nombre);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "yo"
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.2 Tipo de identificación CC",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const i = pm.response.json().find(x => x.codigo === 'CC');",
+                  "pm.test('Existe CC', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('ccId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalogos/TIPO_IDENTIFICACION/items?activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalogos",
+                "TIPO_IDENTIFICACION",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.3 Tipo de seguimiento SUPERVISOR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const i = pm.response.json().find(x => x.codigo === 'SUPERVISOR');",
+                  "pm.test('Existe SUPERVISOR', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('seguimientoSupervisorId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalogos/TIPO_SEGUIMIENTO/items?activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalogos",
+                "TIPO_SEGUIMIENTO",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.4 Anticipo NO_PACTADO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const i = pm.response.json().find(x => x.codigo === 'NO_PACTADO');",
+                  "pm.test('Existe NO_PACTADO', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('noPactadoId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalogos/TIPO_ANTICIPO/items?activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalogos",
+                "TIPO_ANTICIPO",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.5 Fuente de financiación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('fuenteId', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalogos/FUENTE_FINANCIACION/items?activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalogos",
+                "FUENTE_FINANCIACION",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.6 Clase SIRECI 23",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('claseId', pm.response.json().find(c => c.codigoSireci === 23).id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clases-contrato?ambito=CONTRATO&activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clases-contrato"
+              ],
+              "query": [
+                {
+                  "key": "ambito",
+                  "value": "CONTRATO"
+                },
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.7 Rubro",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('rubroId', pm.response.json().contenido[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/rubros?activo=true&tamanio=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rubros"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                },
+                {
+                  "key": "tamanio",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.8 Dependencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('dependenciaId', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias?activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.9 Ordenador vigente en la suscripción",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const o = pm.response.json();",
+                  "pm.test('Hay un ordenador vigente', () => pm.expect(o.length).to.be.above(0));",
+                  "pm.collectionVariables.set('ordenadorId', o[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ordenadores-gasto?vigenteEn={{anio}}-03-10&activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ordenadores-gasto"
+              ],
+              "query": [
+                {
+                  "key": "vigenteEn",
+                  "value": "{{anio}}-03-10"
+                },
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "0.10 Serie de prueba",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('codigoSerie', '97.' + pm.collectionVariables.get('sufijo') + '-1');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('serieId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/series-documentales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "series-documentales"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{codigoSerie}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "0.11 Tipo de contrato de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('tipoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-contrato",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-contrato"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Prueba permisos P{{sufijo}}\",\n  \"serieId\": \"{{serieId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "0.12 Contratista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contratistaId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/naturales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "naturales"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"4{{sufijo}}\",\n  \"nombres\": \"Rosa\",\n  \"apellidos\": \"Contratista P{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "0.13 Supervisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('supervisorTerceroId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/naturales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "naturales"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"3{{sufijo}}\",\n  \"nombres\": \"Jorge\",\n  \"apellidos\": \"Supervisor P{{sufijo}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 Token",
+      "item": [
+        {
+          "name": "1.1 Sin token: 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Código GC-0011', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0011'));",
+                  "pm.test('Pide Bearer', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.eql('Bearer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "1.2 Cuenta de otro dominio: 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenPrueba', firmar('alguien@gmail.com', { hd: 'gmail.com' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Código GC-0011', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0011'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Solo se aceptan cuentas institucionales'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPrueba}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.3 Token vencido: 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenPrueba', firmar(pm.collectionVariables.get('adminCorreo'), { iat: Math.floor(Date.now() / 1000) - 7200, exp: Math.floor(Date.now() / 1000) - 3600 }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Código GC-0011', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0011'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('venció'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPrueba}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.4 Token para otro sistema (audiencia): 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenPrueba', firmar(pm.collectionVariables.get('adminCorreo'), { aud: 'otro.apps.googleusercontent.com' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Código GC-0011', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0011'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('no fue emitido para este sistema'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPrueba}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.5 Firma alterada: 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "// Token válido del ADMIN al que se le cambia el correo sin volver a firmarlo.",
+                  "const partes = firmar(pm.collectionVariables.get('adminCorreo')).split('.');",
+                  "const claims = JSON.parse(CryptoJS.enc.Base64.parse(partes[1].replace(/-/g, '+').replace(/_/g, '/')).toString(CryptoJS.enc.Utf8));",
+                  "claims.email = 'otro.' + claims.email;",
+                  "partes[1] = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "pm.collectionVariables.set('tokenPrueba', partes.join('.'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Código GC-0011', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0011'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPrueba}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.6 Correo no registrado: 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenPrueba', firmar('nadie.' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('no está registrado'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "yo"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPrueba}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Abogado: preparación",
+      "item": [
+        {
+          "name": "2.1 Crear usuario ABOGADO",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenAbogado', firmar('abogado.' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usuarioAbogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"abogado.{{sufijo}}@unicauca.edu.co\",\n  \"nombre\": \"Abogado Prueba {{sufijo}}\",\n  \"rol\": \"ABOGADO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.2 Sin datos de abogado no ve contratos: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('no tiene datos de abogado'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.3 Registrar sus datos de abogado (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('abogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/abogados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"{{usuarioAbogadoId}}\",\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"PA{{sufijo}}\",\n  \"nombres\": \"Abogado\",\n  \"apellidos\": \"Prueba {{sufijo}}\",\n  \"tipoVinculacion\": \"CONTRATISTA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.4 Quién soy: trae su abogadoId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol ABOGADO y su abogado', () => {",
+                  "    pm.expect(pm.response.json().rol).to.eql('ABOGADO');",
+                  "    pm.expect(pm.response.json().abogadoId).to.eql(Number(pm.collectionVariables.get('abogadoId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "yo"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.5 Crear otro usuario ABOGADO",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenOtro', firmar('otro.abogado.' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usuarioOtroId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"otro.abogado.{{sufijo}}@unicauca.edu.co\",\n  \"nombre\": \"Otro Abogado {{sufijo}}\",\n  \"rol\": \"ABOGADO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.6 Registrar los datos del otro abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('otroAbogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/abogados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"{{usuarioOtroId}}\",\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"PB{{sufijo}}\",\n  \"nombres\": \"Otro\",\n  \"apellidos\": \"Abogado {{sufijo}}\",\n  \"tipoVinculacion\": \"PLANTA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.7 Contrato del otro abogado (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contratoAjenoId', pm.response.json().id);",
+                  "pm.test('A nombre del otro abogado', () => pm.expect(pm.response.json().responsableId).to.eql(Number(pm.collectionVariables.get('otroAbogadoId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoContratoId\": \"{{tipoId}}\",\n  \"anio\": \"{{anio}}\",\n  \"responsableId\": \"{{otroAbogadoId}}\",\n  \"objeto\": \"Contrato ajeno P{{sufijo}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Abogado: sus contratos",
+      "item": [
+        {
+          "name": "3.1 Crea un contrato a su nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contratoPropioId', pm.response.json().id);",
+                  "pm.test('Queda a su nombre y con número', () => {",
+                  "    pm.expect(pm.response.json().responsableId).to.eql(Number(pm.collectionVariables.get('abogadoId')));",
+                  "    pm.expect(pm.response.json().numero).to.eql(pm.collectionVariables.get('codigoSerie') + '/002');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoContratoId\": \"{{tipoId}}\",\n  \"anio\": \"{{anio}}\",\n  \"responsableId\": \"{{abogadoId}}\",\n  \"objeto\": \"Contrato propio P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.2 No crea contratos a nombre de otro abogado: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoContratoId\": \"{{tipoId}}\",\n  \"anio\": \"{{anio}}\",\n  \"responsableId\": \"{{otroAbogadoId}}\",\n  \"objeto\": \"No debe crearse P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.3 Su listado solo trae sus contratos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Solo el suyo', () => {",
+                  "    pm.expect(r.totalElementos).to.eql(1);",
+                  "    pm.expect(r.contenido[0].id).to.eql(Number(pm.collectionVariables.get('contratoPropioId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.4 Sus contratos por abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Uno', () => pm.expect(pm.response.json().contenido.length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/{{abogadoId}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "{{abogadoId}}",
+                "contratos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.5 Lee su contrato",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.6 Agrega un CDP a su contrato",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/cdp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "cdp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.7 Su observación queda con su autor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Autor: el abogado', () => pm.expect(pm.response.json().autorId).to.eql(Number(pm.collectionVariables.get('usuarioAbogadoId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/observaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "observaciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campo\": \"OBJETO\",\n  \"texto\": \"Revisar el objeto\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.8 No registra el cierre de su contrato: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/cierre",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "cierre"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaCertificacionPago\": \"{{anio}}-03-01\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.9 No registra pagos en su contrato: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/pagos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000,\n  \"fecha\": \"{{anio}}-04-01\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.10 No le pasa su contrato a otro abogado: 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function contrato(responsable, extra) {",
+                  "    return JSON.stringify(Object.assign({",
+                  "        tipoContratoId: v('tipoId'), anio: v('anio'), responsableId: responsable,",
+                  "        objeto: 'Contrato de prueba de permisos P' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('seguimientoSupervisorId'), valorSinIva: 5000000, iva: 0, plazoDias: 60, numeroPagos: 2,",
+                  "        presupuesto: { rubroId: v('rubroId'), fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI', tipoAnticipoId: v('noPactadoId'), valorAnticipo: 0 }",
+                  "    }, extra || {}));",
+                  "}",
+                  "pm.variables.set('cuerpo', contrato(v('otroAbogadoId')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "3.11 No escribe en maestros: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"No debe crearse {{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Abogado: contratos ajenos",
+      "item": [
+        {
+          "name": "4.1 No lista los de otro abogado: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos?responsableId={{otroAbogadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ],
+              "query": [
+                {
+                  "key": "responsableId",
+                  "value": "{{otroAbogadoId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.2 No ve el listado de otro abogado: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/{{otroAbogadoId}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "{{otroAbogadoId}}",
+                "contratos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.3 No lee un contrato ajeno: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('no está a su cargo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.4 No ve su resumen: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/resumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "resumen"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.5 No lo modifica: 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function contrato(responsable, extra) {",
+                  "    return JSON.stringify(Object.assign({",
+                  "        tipoContratoId: v('tipoId'), anio: v('anio'), responsableId: responsable,",
+                  "        objeto: 'Contrato de prueba de permisos P' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('seguimientoSupervisorId'), valorSinIva: 5000000, iva: 0, plazoDias: 60, numeroPagos: 2,",
+                  "        presupuesto: { rubroId: v('rubroId'), fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI', tipoAnticipoId: v('noPactadoId'), valorAnticipo: 0 }",
+                  "    }, extra || {}));",
+                  "}",
+                  "pm.variables.set('cuerpo', contrato(v('abogadoId')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "4.6 No lo anula: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/anular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "anular"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"No se usó\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.7 No lee sus CDP: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/cdp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "cdp"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.8 No agrega CDP: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/cdp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "cdp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-X{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.9 No agrega UNSPSC: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/unspsc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "unspsc"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"80111600\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.10 No lee sus observaciones: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/observaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "observaciones"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.11 No agrega observaciones: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/observaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "observaciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campo\": \"OBJETO\",\n  \"texto\": \"Revisar\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4.12 No registra pagos: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/pagos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000,\n  \"fecha\": \"{{anio}}-04-01\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Vicerrector (solo lectura)",
+      "item": [
+        {
+          "name": "5.1 Crear usuario VICERRECTOR",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo, cambios) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = Object.assign({ iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 600 }, cambios || {});",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenVice', firmar('vice.' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('viceId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"vice.{{sufijo}}@unicauca.edu.co\",\n  \"nombre\": \"Vicerrector Prueba {{sufijo}}\",\n  \"rol\": \"VICERRECTOR\"\n}"
+            }
+          }
+        },
+        {
+          "name": "5.2 Lee dependencias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.3 Ve los contratos de todos los abogados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ve los dos de prueba', () => pm.expect(pm.response.json().totalElementos).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos?tipoContratoId={{tipoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ],
+              "query": [
+                {
+                  "key": "tipoContratoId",
+                  "value": "{{tipoId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.4 Lee un contrato de cualquier abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.5 No modifica contratos: 403",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function contrato(responsable, extra) {",
+                  "    return JSON.stringify(Object.assign({",
+                  "        tipoContratoId: v('tipoId'), anio: v('anio'), responsableId: responsable,",
+                  "        objeto: 'Contrato de prueba de permisos P' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('seguimientoSupervisorId'), valorSinIva: 5000000, iva: 0, plazoDias: 60, numeroPagos: 2,",
+                  "        presupuesto: { rubroId: v('rubroId'), fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI', tipoAnticipoId: v('noPactadoId'), valorAnticipo: 0 }",
+                  "    }, extra || {}));",
+                  "}",
+                  "pm.variables.set('cuerpo', contrato(v('otroAbogadoId')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "5.6 No agrega observaciones: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/observaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "observaciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campo\": \"OBJETO\",\n  \"texto\": \"Revisar\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.7 No crea dependencias: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dependencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dependencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"No debe crearse {{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.8 No ve usuarios: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Administrador",
+      "item": [
+        {
+          "name": "6.1 No puede inactivarse a sí mismo: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Código GC-0004', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0004'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('No puede inactivarse a sí mismo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{adminId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{adminId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.2 No puede quitarse el rol ADMIN: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Código GC-0004', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0004'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('No puede quitarse a sí mismo el rol ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{adminId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{adminId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"nombre\": \"{{adminNombre}}\",\n  \"rol\": \"ABOGADO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6.3 Reasigna el contrato a otro abogado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function contrato(responsable, extra) {",
+                  "    return JSON.stringify(Object.assign({",
+                  "        tipoContratoId: v('tipoId'), anio: v('anio'), responsableId: responsable,",
+                  "        objeto: 'Contrato de prueba de permisos P' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('seguimientoSupervisorId'), valorSinIva: 5000000, iva: 0, plazoDias: 60, numeroPagos: 2,",
+                  "        presupuesto: { rubroId: v('rubroId'), fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI', tipoAnticipoId: v('noPactadoId'), valorAnticipo: 0 }",
+                  "    }, extra || {}));",
+                  "}",
+                  "pm.variables.set('cuerpo', contrato(v('otroAbogadoId')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ahora es del otro abogado', () => pm.expect(pm.response.json().responsableId).to.eql(Number(pm.collectionVariables.get('otroAbogadoId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "6.4 El abogado ya no lo ve: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('no está a su cargo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.5 Completa el contrato ajeno (sin suscribir)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function contrato(responsable, extra) {",
+                  "    return JSON.stringify(Object.assign({",
+                  "        tipoContratoId: v('tipoId'), anio: v('anio'), responsableId: responsable,",
+                  "        objeto: 'Contrato de prueba de permisos P' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('seguimientoSupervisorId'), valorSinIva: 5000000, iva: 0, plazoDias: 60, numeroPagos: 2,",
+                  "        presupuesto: { rubroId: v('rubroId'), fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI', tipoAnticipoId: v('noPactadoId'), valorAnticipo: 0 }",
+                  "    }, extra || {}));",
+                  "}",
+                  "pm.variables.set('cuerpo', contrato(v('otroAbogadoId')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Sigue en trámite', () => pm.expect(pm.response.json().estado).to.eql('EN_TRAMITE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "6.6 Designa su supervisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/seguimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "seguimientos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"SUPERVISOR\",\n  \"terceroId\": \"{{supervisorTerceroId}}\",\n  \"desde\": \"{{anio}}-03-10\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6.7 Lo suscribe e inicia",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function contrato(responsable, extra) {",
+                  "    return JSON.stringify(Object.assign({",
+                  "        tipoContratoId: v('tipoId'), anio: v('anio'), responsableId: responsable,",
+                  "        objeto: 'Contrato de prueba de permisos P' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('seguimientoSupervisorId'), valorSinIva: 5000000, iva: 0, plazoDias: 60, numeroPagos: 2,",
+                  "        presupuesto: { rubroId: v('rubroId'), fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI', tipoAnticipoId: v('noPactadoId'), valorAnticipo: 0 }",
+                  "    }, extra || {}));",
+                  "}",
+                  "pm.variables.set('cuerpo', contrato(v('otroAbogadoId'), { fechaSuscripcion: v('anio') + '-03-10', fechaInicio: v('anio') + '-03-12' }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('En ejecución', () => pm.expect(pm.response.json().estado).to.eql('EN_EJECUCION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "6.8 El pago queda con quien lo registró",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Registrado por el ADMIN', () => pm.expect(pm.response.json().registradoPorId).to.eql(Number(pm.collectionVariables.get('adminId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/pagos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000000,\n  \"fecha\": \"{{anio}}-04-12\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6.9 El vicerrector tampoco registra pagos: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoAjenoId}}/pagos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoAjenoId}}",
+                "pagos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000,\n  \"fecha\": \"{{anio}}-04-13\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Limpieza",
+      "item": [
+        {
+          "name": "7.1 Anular el contrato en trámite",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Anulado', () => pm.expect(pm.response.json().estado).to.eql('ANULADO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/anular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "anular"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Contrato de prueba de permisos\"\n}"
+            }
+          }
+        },
+        {
+          "name": "7.2 Inactivar el tipo de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tipos-contrato/{{tipoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tipos-contrato",
+                "{{tipoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.3 Inactivar la serie de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/series-documentales/{{serieId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "series-documentales",
+                "{{serieId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.4 Inactivar el abogado de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/{{abogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "{{abogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.5 Inactivar el otro abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/{{otroAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "{{otroAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.6 Inactivar el usuario abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.7 Inactivar el otro usuario abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioOtroId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioOtroId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.8 Inactivar el usuario vicerrector",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{viceId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{viceId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.9 Un usuario inactivo no entra: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('inactivo'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "yo"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -83,13 +83,13 @@ class AbogadoRestControllerTest extends PruebaIntegracionBase {
 
     @Test
     void rechazaRelacionesInvalidas() throws Exception {
-        UsuarioEntity financiero = usuario("fin@unicauca.edu.co", Rol.FINANCIERO);
+        UsuarioEntity vicerrector = usuario("vice@unicauca.edu.co", Rol.VICERRECTOR);
         UsuarioEntity u = abogadoUsuario("ana@unicauca.edu.co");
         CatalogoItemEntity naturaleza = item(CodigoCatalogo.NATURALEZA, "NATURAL", "1", "PERSONA NATURAL");
 
         // El usuario no tiene rol ABOGADO.
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(peticion(financiero, "1"))))
+                        .content(json.writeValueAsString(peticion(vicerrector, "1"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigoError").value("GC-0004"));
 
@@ -175,14 +175,14 @@ class AbogadoRestControllerTest extends PruebaIntegracionBase {
         // Las entidades relacionadas no deben haberse modificado (ids, nombres).
         assertThat(usuarioRepositorio.findById(u1.getId()).orElseThrow().getCorreo()).isEqualTo("u1@unicauca.edu.co");
         assertThat(dependenciaRepositorio.findById(juridica.getId()).orElseThrow().getNombre()).isEqualTo("OFICINA JURÍDICA");
-        assertThat(usuarioRepositorio.count()).isEqualTo(2);
+        assertThat(usuarioRepositorio.count()).isEqualTo(3); // u1, u2 y el ADMIN de las pruebas
         assertThat(dependenciaRepositorio.count()).isEqualTo(2);
     }
 
     @Test
     void permiteEditarAunqueSuDependenciaSeHayaInactivado() throws Exception {
         long id = crear(URL, peticion(abogadoUsuario("u@unicauca.edu.co"), "1061000500"));
-        UsuarioEntity mismoUsuario = usuarioRepositorio.findAll().get(0);
+        UsuarioEntity mismoUsuario = usuarioRepositorio.findByCorreo("u@unicauca.edu.co").orElseThrow();
         juridica.setActivo(false);
         dependenciaRepositorio.save(juridica);
 

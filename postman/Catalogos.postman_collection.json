@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Catálogos genéricos",
-    "description": "Pruebas de los catálogos de listas cortas (catalogo y catalogo_item). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 verifica la carga inicial (data.sql): los 7 catálogos, los códigos mnemónicos y SIRECI, las aseguradoras unificadas y la exclusión de las opciones \"no se diligencia\".\n\nCada ejecución crea un catálogo de prueba propio (PRUEBA_ y un sufijo único) con 3 ítems; al final lo deja INACTIVO, así sus ítems no aparecen en ningún selector.",
+    "description": "Pruebas de los catálogos de listas cortas (catalogo y catalogo_item). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 verifica la carga inicial (data.sql): los 7 catálogos, los códigos mnemónicos y SIRECI, las aseguradoras unificadas y la exclusión de las opciones \"no se diligencia\".\n\nCada ejecución crea un catálogo de prueba propio (PRUEBA_ y un sufijo único) con 3 ítems; al final lo deja INACTIVO, así sus ítems no aparecen en ningún selector.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "catalogo", "value": "" },

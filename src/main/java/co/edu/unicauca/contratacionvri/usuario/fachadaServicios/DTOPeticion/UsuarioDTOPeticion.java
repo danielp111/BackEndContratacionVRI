@@ -31,6 +31,6 @@ public class UsuarioDTOPeticion {
     @Size(max = 150, message = "El nombre admite máximo 150 caracteres")
     private String nombre;
 
-    @NotNull(message = "El rol es obligatorio (ABOGADO, FINANCIERO, ADMIN o CONSULTA)")
+    @NotNull(message = "El rol es obligatorio (ADMIN, ABOGADO o VICERRECTOR)")
     private Rol rol;
 }

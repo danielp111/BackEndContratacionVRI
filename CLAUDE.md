@@ -48,14 +48,15 @@ Escala de referencia (vigencia 2026, enero a marzo): 128 números asignados, 84%
 
 ## Roles y permisos
 
+Tres roles (enum `Rol`):
+
 | Rol | Qué hace |
 |---|---|
-| ABOGADO | Crea el contrato, obtiene el número y llena los datos precontractuales y contractuales hasta el acta de inicio. Ve y edita sus contratos. |
-| FINANCIERO | Registra pagos, fecha de certificación de pago, acta final o liquidación y datos de contacto del contratista. |
-| ADMIN | Administra usuarios, maestros, catálogos y consecutivos. |
-| CONSULTA | Solo lectura. |
+| ADMIN | **Administrador financiero.** Administra usuarios, abogados, maestros y catálogos (incluidos los terceros completos, con sus datos de contacto). Ve y edita todos los contratos: datos, detalle, pagos, cierre (acta final y certificación de pago), anulación y observaciones; puede reasignar el responsable. |
+| ABOGADO | Crea el contrato a su nombre, obtiene el número y llena los datos precontractuales y contractuales hasta el acta de inicio (y la fecha de terminación). **Solo lista, lee y modifica sus contratos** (`contrato.responsable_id`): uno ajeno da 403 y no aparece en sus listados. Detalle (CDP, RP, UNSPSC, pólizas, seguimiento, modificaciones) y observaciones de sus contratos. No registra pagos ni el cierre, y no escribe en maestros. |
+| VICERRECTOR | Vicerrector de Investigaciones. **Por ahora solo lectura** de todo (salvo usuarios); sus permisos están por definir. |
 
-Adiciones y observaciones las pueden editar abogados y financiero. Los campos calculados no los edita nadie. La matriz campo por campo está en `INFORMACIÓN VRI.xlsx` y debe aplicarse en el backend, no solo ocultarse en el frontend.
+Antes había FINANCIERO y CONSULTA: FINANCIERO se unió a ADMIN y CONSULTA pasó a VICERRECTOR (`db/migracion-manual/2026-11-29-roles.sql`, ya aplicada a la base de desarrollo). Los campos calculados no los edita nadie. La matriz campo por campo está en `INFORMACIÓN VRI.xlsx` y debe aplicarse en el backend, no solo ocultarse en el frontend.
 
 ## Autenticación y autorización
 
@@ -65,6 +66,17 @@ Adiciones y observaciones las pueden editar abogados y financiero. Los campos ca
 - El rol del `usuario` decide los permisos, y para ABOGADO el filtro de contratos es `contrato.responsable_id`.
 - Las APIs REST son sin estado: el frontend envía el token en `Authorization: Bearer …` y el backend lo valida en cada petición.
 
+Cómo está hecho (paquete `seguridad` y `configuracion/ConfiguracionSeguridad`):
+- El frontend inicia sesión con el botón de Google (Google Identity Services) y envía el **token de identidad** (JWT de Google). El backend es servidor de recursos OAuth2 (`spring-boot-starter-oauth2-resource-server`): valida la firma con las claves públicas de Google, la vigencia, el emisor (`accounts.google.com`), la audiencia = ID de cliente (`vri.auth.google.client-id`, variable `GOOGLE_CLIENT_ID`; no es secreto y no se usa el client secret), `email_verified`, `hd` = `vri.auth.dominio` y que el correo termine en ese dominio (`ValidadorTokenUnicauca`).
+- `ConvertidorTokenUsuario` → `ServicioAutenticacion.resolver`: en cada petición busca el usuario por `google_id` (el `sub`) o, en el primer ingreso, por correo y guarda el `google_id`. Si el correo ya está vinculado a otra cuenta de Google, no se reemplaza (403). El principal es `UsuarioAutenticado` (id, correo, nombre, rol, abogadoId); `UsuarioActual` lo da a los servicios.
+- Errores (`ManejadorErroresSeguridad`, mismo `ErrorRespuesta`): **401** `GC-0011` sin token, vencido o inválido (incluye otro dominio); **403** `GC-0012` usuario no registrado o inactivo, rol sin permiso, o abogado con un contrato ajeno (`AccesoDenegadoException`).
+- Permisos por ruta en `ConfiguracionSeguridad`: GET `/api/**` para todos los roles (salvo `/api/usuarios/**`, solo ADMIN); escribir en `/api/contratos/**` ADMIN y ABOGADO, salvo pagos (`/api/contratos/*/pagos/**`) y `/cierre`, solo ADMIN; cualquier otra escritura en `/api/**`, solo ADMIN. El filtro por responsable lo aplica `ControlAccesoContratos` en el dominio de contratos (servicio del contrato, `ContratoDetalleSoporte` y observaciones). Sin usuario autenticado (llamadas internas, pruebas de servicio) no se restringe.
+- `GET /api/auth/yo`: el usuario autenticado, su rol y su `abogadoId`, para que el frontend arme los menús.
+- **Primer admin** (`AdminInicial`): al arrancar crea el ADMIN de `vri.auth.admin-inicial` (variable `VRI_ADMIN_INICIAL`, por defecto `danielp@unicauca.edu.co`) si ese correo no existe; si existe no lo toca. Un ADMIN no puede quitarse su rol ni inactivarse (400).
+- Auditoría: `creado_por`/`actualizado_por` (JPA Auditing), el autor y quien resuelve las observaciones y `pago.registrado_por` se llenan con el usuario autenticado.
+- **Tokens locales (solo desarrollo)**: con el perfil `dev` (`application-dev.properties`) y `VRI_CLAVE_TOKENS_LOCALES` en `.env` (no se versiona; ver `.env.ejemplo`), el backend también acepta tokens HS256 con emisor `vri-local` firmados con esa clave, que pasan las mismas reglas de audiencia y dominio y se buscan solo por correo (no tocan el `google_id`). Se generan con `python herramientas/token-local.py <correo>` (`--nueva-clave` crea la clave). Así se prueba con Postman y newman sin Google: las colecciones usan `Authorization: Bearer {{token}}` (variable `token`, en newman `--env-var token=...`). `postman/Autenticacion.postman_collection.json` prueba los roles: firma los tokens de los demás usuarios con la variable `claveTokens` (la del `.env`). docker compose activa el perfil `dev` por defecto: **en producción, otro perfil y sin clave.**
+- Pruebas: `PruebaIntegracionBase` crea un ADMIN (`admin.pruebas@unicauca.edu.co`) antes de cada prueba y firma tokens locales con la clave de `src/test/resources/application.properties`; `comoUsuario(u)` cambia de usuario y `anonimo()` quita el token.
+
 ## Ciclo de vida del contrato
 
 Estados: `EN_TRAMITE` → `SUSCRITO` → `EN_EJECUCION` → `TERMINADO` → `LIQUIDADO`, y `ANULADO` para un número asignado que no se usó.
@@ -72,7 +84,7 @@ Estados: `EN_TRAMITE` → `SUSCRITO` → `EN_EJECUCION` → `TERMINADO` → `LIQ
 - El estado se guarda en `contrato.estado`, pero nadie lo escribe: el sistema lo recalcula al guardar a partir de las fechas (`ContratoEntity.recalcularEstado()`). Sin suscripción = EN_TRAMITE; con suscripción = SUSCRITO; con inicio = EN_EJECUCION; con terminación = TERMINADO; con acta final = LIQUIDADO.
 - ANULADO es la única acción explícita (`PATCH /api/contratos/{id}/anular` con motivo): solo desde EN_TRAMITE, irreversible, el contrato queda de solo lectura (no admite cambios ni observaciones nuevas) y su número no se reutiliza.
 - Mientras está EN_TRAMITE el contrato se guarda incompleto. Registrar la fecha de suscripción exige: clase, contratista, ordenador, tipo de seguimiento, valor sin IVA, IVA, plazo, rubro, fuente de financiación, tipo de anticipo y dependencia solicitante (el 400 dice cuáles faltan).
-- El abogado lo lleva desde el número hasta el acta de inicio (`PUT /api/contratos/{id}`); el financiero registra el cierre (`PATCH /{id}/cierre`: terminación, acta final y certificación de pago). La fecha de terminación la pueden registrar los dos.
+- El abogado lo lleva desde el número hasta el acta de inicio (`PUT /api/contratos/{id}`); el administrador financiero (ADMIN) registra el cierre (`PATCH /{id}/cierre`: terminación, acta final y certificación de pago). La fecha de terminación la pueden registrar los dos (el abogado, con el `PUT`).
 - Desde la suscripción, el contrato entra al reporte trimestral SIRECI y se reporta cada trimestre mientras esté vivo, incluso en años siguientes.
 
 ## Reglas de negocio
@@ -300,7 +312,7 @@ Naturaleza para el SIRECI (catálogo `NATURALEZA`): sale del tercero, sin guarda
 | google_id | VARCHAR(64) | Único, se llena en el primer ingreso |
 | correo | VARCHAR(120) | Único, solo `@unicauca.edu.co` |
 | nombre | VARCHAR(150) | |
-| rol | VARCHAR(20) | ABOGADO, FINANCIERO, ADMIN, CONSULTA |
+| rol | VARCHAR(20) | ADMIN, ABOGADO, VICERRECTOR |
 | activo | BOOLEAN | |
 
 **`abogado`**: datos profesionales del abogado.
@@ -376,13 +388,13 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 | naturaleza_gasto | CHAR(3) | I o SPI |
 | tipo_anticipo_id | BIGINT | FK `catalogo_item` (TIPO_ANTICIPO) |
 | valor_anticipo | DECIMAL(18,2) | 0 si "No pactados" (código `NO_PACTADO`); en otro caso mayor que 0 y no mayor que el valor inicial. Sin tipo de anticipo no admite valor |
-| fecha_certificacion_pago | DATE | La llena el FINANCIERO (cierre) |
+| fecha_certificacion_pago | DATE | La llena el ADMIN (cierre) |
 
 - Se crea vacía junto con el contrato (PK = `contrato_id`, `@MapsId`) y viaja dentro del contrato en la API (`presupuesto`).
 - **El porcentaje de anticipo no se guarda**: valor del anticipo × 100 ÷ valor inicial, 2 decimales.
 - `recursos_de_convenio` verdadero exige `entidad_financiadora_id` y que el tercero tenga NIT (tiene DV); falso o nulo la deja vacía.
 
-**`contrato_observacion`**: observaciones sobre un campo del contrato, escritas por abogados y financiero.
+**`contrato_observacion`**: observaciones sobre un campo del contrato, escritas por abogados y el administrador financiero.
 
 | Campo | Tipo | Llave / regla |
 |---|---|---|
@@ -390,11 +402,11 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 | contrato_id | BIGINT | FK `contrato` |
 | campo | VARCHAR(40) | Código de `CampoContrato` (OBJETO, VALOR_SIN_IVA, RUBRO...). La lista con etiquetas la da `GET /api/contratos/campos` |
 | texto | VARCHAR(390) | Obligatorio |
-| autor_id | BIGINT | FK `usuario`. Nulo hasta que exista el login |
+| autor_id | BIGINT | FK `usuario`: el usuario autenticado |
 | resuelta | BOOLEAN | Falso al crear |
 | resuelta_en | DATETIME | |
 | respuesta | VARCHAR(390) | Opcional: cómo se atendió |
-| resuelta_por_id | BIGINT | FK `usuario`. Nulo hasta que exista el login |
+| resuelta_por_id | BIGINT | FK `usuario`: el usuario autenticado |
 
 - No se editan ni se borran: se resuelven una sola vez (400 la segunda) y, si el problema sigue, se agrega otra. Así queda el historial.
 - Un contrato anulado no admite observaciones nuevas; las suyas se pueden leer y resolver.
@@ -432,7 +444,7 @@ Todas tienen `id BIGINT` PK y `contrato_id BIGINT` FK `contrato`.
 | `contrato_unspsc` | codigo_unspsc VARCHAR(10) | 8 dígitos (se quitan los espacios). Único por contrato |
 | `contrato_seguimiento` | rol VARCHAR(15) (SUPERVISOR, INTERVENTOR), tercero_id BIGINT FK `tercero`, desde DATE, hasta DATE | Debe cuadrar con el tipo de seguimiento; `hasta` nulo = vigente. Supervisor: persona natural; interventor: natural o jurídica. Dos periodos del mismo rol no se cruzan (409): para cambiar de supervisor se cierra el actual (`PATCH /cerrar`) y se agrega el nuevo. Con el contrato suscrito, `desde` no es anterior a la suscripción |
 | `modificacion` | tipo_adicion_id BIGINT FK `catalogo_item` (TIPO_ADICION), valor DECIMAL(18,2), dias INT, fecha DATE, documento VARCHAR(200), observacion VARCHAR(390) | Solo en contratos suscritos; fecha no anterior a la suscripción. VALOR exige valor y no lleva días; TIEMPO exige días y no lleva valor; VALOR_TIEMPO exige los dos; SIN_ADICION no se registra |
-| `pago` | numero SMALLINT, valor DECIMAL(18,2), fecha DATE, registrado_por BIGINT FK `usuario` | El número lo asigna el sistema, consecutivo desde 1 y único por contrato; sin límite. Solo con fecha de inicio y no antes de ella. Solo el **último** pago se corrige o se borra; con acta final, un pago pactado no se borra. `registrado_por` nulo hasta que exista el login |
+| `pago` | numero SMALLINT, valor DECIMAL(18,2), fecha DATE, registrado_por BIGINT FK `usuario` | El número lo asigna el sistema, consecutivo desde 1 y único por contrato; sin límite. Solo con fecha de inicio y no antes de ella. Solo el **último** pago se corrige o se borra; con acta final, un pago pactado no se borra. `registrado_por` = el usuario autenticado. Solo ADMIN |
 | `poliza` | numero VARCHAR(40), aseguradora_id BIGINT FK `catalogo_item` (ASEGURADORA), vigencia_hasta DATE | Número en mayúsculas y único por contrato |
 
 - Las filas se pueden borrar para corregir errores (CDP, RP, UNSPSC, pólizas, modificaciones y el último pago); la auditoría (fase 3) dejará la traza. Los periodos de seguimiento no se borran: se cierran.
@@ -516,7 +528,7 @@ La carga inicial desde el Excel debe limpiar: CDP, RP y UNSPSC con varios valore
 
 ## Estructura del código
 
-Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `usuario`, `catalogo` (tablas `catalogo` y `catalogo_item`), `dependencia`, `tercero`, `proyecto`, `tipocontrato` (series documentales, tipos de contrato y consecutivos), `clasecontrato` (clases SIRECI), `rubro` (rubros presupuestales), `ordenador` (ordenadores del gasto) y `contrato` (contrato, presupuesto y observaciones). Cada dominio tiene tres capas:
+Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `usuario`, `catalogo` (tablas `catalogo` y `catalogo_item`), `dependencia`, `tercero`, `proyecto`, `tipocontrato` (series documentales, tipos de contrato y consecutivos), `clasecontrato` (clases SIRECI), `rubro` (rubros presupuestales), `ordenador` (ordenadores del gasto) y `contrato` (contrato, presupuesto y observaciones). Además, `seguridad` (inicio de sesión y usuario autenticado; ver "Autenticación y autorización"). Cada dominio tiene tres capas:
 
 ```
 <dominio>/
@@ -532,7 +544,7 @@ Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `
 
 - Mapeo entidad ↔ DTO con ModelMapper (`configuracion/ConfiguracionModelMapper`, coincidencia estricta).
 - Errores: `excepciones/ControladorExcepciones` devuelve siempre `ErrorRespuesta` (codigoError, mensaje, codigoHttp, url, metodo, fecha, errores por campo). Lanzar `EntidadNoExisteException` (404), `EntidadYaExisteException` (409) o `ReglaNegocioException` (400) desde los servicios.
-- Las entidades de negocio extienden `comun/accesoADatos/EntidadAuditable`, que trae `creado_en/por` y `actualizado_en/por` llenados por JPA Auditing (`configuracion/ConfiguracionAuditoria`); `*_por` queda nulo hasta que exista el login.
+- Las entidades de negocio extienden `comun/accesoADatos/EntidadAuditable`, que trae `creado_en/por` y `actualizado_en/por` llenados por JPA Auditing (`configuracion/ConfiguracionAuditoria`); `*_por` es el id del usuario autenticado (nulo fuera de una petición, p. ej. en la carga inicial).
 - Relaciones entre dominios: el DTOPeticion recibe el id (`usuarioId`, `dependenciaId`…); el servicio la valida con el método `obtener…Valido` del servicio del otro dominio (existe, está activa, pertenece al catálogo correcto) y la asigna. ModelMapper no copia relaciones: en el TypeMap de la petición se hacen `skip` de los setters de relación. Al actualizar, solo se exige que esté activo un valor que cambia.
 - Textos: Jackson normaliza todo texto al leer el JSON, antes de `@Valid` (`configuracion/ConfiguracionJackson`): recorta, colapsa espacios horizontales repetidos y convierte `""` en `null`. Cada servicio termina la limpieza con `comun/utilidades/Textos` (correos en minúsculas; documentos y códigos en mayúsculas). Los nombres que se muestran al usuario y en reportes (dependencias, tipos de contrato, clases SIRECI, rubros, terceros, proyectos) se guardan tal como se escriben, con tildes; la collation evita duplicados por mayúsculas o tildes.
 - Búsquedas paginadas: devuelven `comun/fachadaServicios/PaginaRespuesta` (contenido, pagina, tamanio, totalElementos, totalPaginas, primera, ultima), con parámetros `pagina` (desde 0) y `tamanio` (1 a 100) y orden fijo definido por el servicio. Los comodines de LIKE del usuario se escapan con `!`.
@@ -547,7 +559,7 @@ Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `
 - Observaciones: `GET /api/contratos/campos`, `POST /api/contratos/{id}/observaciones` con `{"campo", "texto"}`, `GET /api/contratos/{id}/observaciones?campo=&resuelta=` (la más reciente primero), `PATCH /{id}/observaciones/{obsId}/resolver` con `{"respuesta"}` opcional y `GET /{id}/observaciones/conteo` (`total`, `pendientes` y `porCampo` en el orden del formulario).
 - Ordenadores del gasto: `GET /api/ordenadores-gasto?vigenteEn=AAAA-MM-DD&texto=&activo=` (`vigenteEn` para los selectores del contrato: periodos activos que cubren esa fecha; `texto` = nombre, cédula o cargo), `GET/PUT /api/ordenadores-gasto/{id}`, `POST /api/ordenadores-gasto`, `PATCH /{id}/cerrar` con `{"fechaHasta": ...}` y `PATCH /{id}/estado`.
 - Catálogos: `GET /api/catalogos?activo=`, `GET/PUT /api/catalogos/{codigo}` (un código distinto en el cuerpo da 400), `POST /api/catalogos` y `PATCH /{codigo}/estado`. Ítems: `GET /api/catalogos/{codigo}/items?activo=true` (selectores), `GET/PUT /api/catalogos/{codigo}/items/{id}` (un ítem de otro catálogo da 404; un código distinto en el cuerpo da 400), `POST /api/catalogos/{codigo}/items` y `PATCH /{id}/estado`. Ya no existe `/api/catalogo-items`.
-- Errores HTTP: 400 (validación o regla de negocio), 404 (no existe), 409 (duplicado), 415 (cuerpo que no es `application/json`).
+- Errores HTTP: 400 (validación o regla de negocio), 401 (sin token o token inválido), 403 (sin permiso), 404 (no existe), 409 (duplicado), 415 (cuerpo que no es `application/json`).
 - CORS (`configuracion/ConfiguracionCors`): `/api/**` acepta peticiones de los orígenes de `vri.cors.origenes-permitidos` (variable `CORS_ORIGENES`, por defecto `http://localhost:4200`, el `ng serve` del frontend; varios separados por coma). Métodos GET, POST, PUT, PATCH, DELETE y OPTIONS; encabezados `Content-Type`, `Authorization` y `Accept`; expone `Location`; sin credenciales (el token irá en `Authorization`, no en cookies). Otro origen recibe 403 en el preflight. La propiedad se repite en `src/test/resources/application.properties`.
 - No hay borrado físico de maestros: se usa `PATCH /{id}/estado?activo=`.
 - MySQL local: `docker compose up -d` (MySQL 8.4 en el puerto 3306, base `contratacion_vri`). Las pruebas usan H2 en memoria y no necesitan Docker.

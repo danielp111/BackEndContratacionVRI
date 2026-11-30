@@ -1,0 +1,66 @@
+package co.edu.unicauca.contratacionvri.configuracion;
+
+import static co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol.ABOGADO;
+import static co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol.ADMIN;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+
+import co.edu.unicauca.contratacionvri.seguridad.ConvertidorTokenUsuario;
+import co.edu.unicauca.contratacionvri.seguridad.ManejadorErroresSeguridad;
+
+/**
+ * Seguridad de la API: sin estado, con el token de Google en {@code Authorization: Bearer} en cada
+ * petición (ver ConfiguracionTokens). Permisos por rol según la ruta; el filtro "un abogado solo ve sus
+ * contratos" se aplica en el dominio de contratos (ControlAccesoContratos), porque depende del registro.
+ *
+ * <pre>
+ * Todos los roles              GET /api/** (salvo usuarios), GET /api/auth/yo
+ * ADMIN                        todo: usuarios, maestros, catálogos y contratos (pagos y cierre incluidos)
+ * ABOGADO (y ADMIN)            escribir en /api/contratos/** salvo pagos y cierre
+ * VICERRECTOR                  solo lectura
+ * </pre>
+ */
+@Configuration
+@EnableWebSecurity
+public class ConfiguracionSeguridad {
+
+    private static final String PAGOS = "/api/contratos/*/pagos/**";
+
+    @Bean
+    public SecurityFilterChain cadenaSeguridad(HttpSecurity http, ConvertidorTokenUsuario convertidor,
+                                               ManejadorErroresSeguridad manejador) throws Exception {
+        http
+                .csrf(csrf -> csrf.disable()) // sin cookies de sesión: el token va en un encabezado
+                .cors(Customizer.withDefaults()) // usa la configuración de ConfiguracionCors
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(h -> h.disable())
+                .formLogin(f -> f.disable())
+                .logout(l -> l.disable())
+                .exceptionHandling(e -> e.authenticationEntryPoint(manejador).accessDeniedHandler(manejador))
+                .oauth2ResourceServer(o -> o
+                        .authenticationEntryPoint(manejador)
+                        .accessDeniedHandler(manejador)
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(convertidor)))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/error").permitAll()
+                        .requestMatchers("/api/auth/**").authenticated()
+                        .requestMatchers("/api/usuarios/**").hasRole(ADMIN.name())
+                        // Pagos y cierre (acta final, certificación de pago): administrador financiero.
+                        .requestMatchers(HttpMethod.GET, PAGOS).authenticated()
+                        .requestMatchers(PAGOS).hasRole(ADMIN.name())
+                        .requestMatchers("/api/contratos/*/cierre").hasRole(ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                        .requestMatchers("/api/contratos/**").hasAnyRole(ADMIN.name(), ABOGADO.name())
+                        .requestMatchers("/api/**").hasRole(ADMIN.name())
+                        .anyRequest().denyAll());
+        return http.build();
+    }
+}

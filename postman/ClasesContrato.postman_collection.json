@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Clases de contrato SIRECI",
-    "description": "Pruebas del catálogo de clases de contrato y de convenio del SIRECI. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera un código de prueba único por ejecución y verifica la carga inicial (data.sql): las 30 clases de contrato, las 2 de convenio y \"30 OTROS\".\n\nCada ejecución crea 2 clases de prueba (una de contrato y una de convenio con el mismo código) y al final las deja INACTIVAS, para que no aparezcan en los selectores.",
+    "description": "Pruebas del catálogo de clases de contrato y de convenio del SIRECI. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera un código de prueba único por ejecución y verifica la carga inicial (data.sql): las 30 clases de contrato, las 2 de convenio y \"30 OTROS\".\n\nCada ejecución crea 2 clases de prueba (una de contrato y una de convenio con el mismo código) y al final las deja INACTIVAS, para que no aparezcan en los selectores.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "codigo", "value": "" },

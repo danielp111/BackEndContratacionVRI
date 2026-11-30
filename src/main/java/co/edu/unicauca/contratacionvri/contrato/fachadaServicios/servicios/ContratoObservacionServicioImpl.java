@@ -22,6 +22,7 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.Co
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ObservacionDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
+import co.edu.unicauca.contratacionvri.seguridad.UsuarioActual;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -33,6 +34,8 @@ public class ContratoObservacionServicioImpl implements IContratoObservacionServ
 
     private final ContratoObservacionRepositorio repositorio;
     private final ContratoRepositorio contratoRepositorio;
+    private final ControlAccesoContratos acceso;
+    private final UsuarioActual usuarioActual;
 
     @Override
     @Transactional
@@ -42,9 +45,8 @@ public class ContratoObservacionServicioImpl implements IContratoObservacionServ
             throw new ReglaNegocioException("El contrato " + contrato.getNumero() + " está anulado y no admite observaciones nuevas");
         }
         CampoContrato campo = campo(peticion.getCampo());
-        // El autor queda nulo hasta que exista el inicio de sesión.
         ContratoObservacionEntity observacion = new ContratoObservacionEntity(contrato, campo,
-                Textos.limpiar(peticion.getTexto()), null);
+                Textos.limpiar(peticion.getTexto()), usuarioActual.referencia());
         return aRespuesta(repositorio.save(observacion));
     }
 
@@ -65,8 +67,7 @@ public class ContratoObservacionServicioImpl implements IContratoObservacionServ
         if (Boolean.TRUE.equals(observacion.getResuelta())) {
             throw new ReglaNegocioException("La observación " + observacionId + " ya está resuelta");
         }
-        // Quién la resuelve queda nulo hasta que exista el inicio de sesión.
-        observacion.resolver(Textos.limpiar(respuesta), null, LocalDateTime.now(ZONA));
+        observacion.resolver(Textos.limpiar(respuesta), usuarioActual.referencia(), LocalDateTime.now(ZONA));
         return aRespuesta(repositorio.save(observacion));
     }
 
@@ -95,8 +96,8 @@ public class ContratoObservacionServicioImpl implements IContratoObservacionServ
     }
 
     private ContratoEntity buscarContrato(Long id) {
-        return contratoRepositorio.findById(id)
-                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id));
+        return acceso.verificar(contratoRepositorio.findById(id)
+                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id)));
     }
 
     private static CampoContrato campo(String codigo) {

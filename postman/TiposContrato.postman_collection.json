@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Tipos de contrato",
-    "description": "Pruebas del catálogo de series documentales, tipos de contrato y consecutivos. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera un sufijo único por ejecución (códigos de serie y nombres de tipo que no chocan con ejecuciones anteriores) y ubica la serie de OPS (6.1-17.13) de la carga inicial (data.sql).\n\nRequisito: la carga inicial debe estar en la base (el backend la ejecuta al arrancar).\n\nCada ejecución deja en la base 2 series y 2 tipos de prueba; al final quedan activos. La numeración (generarNumero) no tiene endpoint: se prueba en Java; aquí se consulta el consecutivo.",
+    "description": "Pruebas del catálogo de series documentales, tipos de contrato y consecutivos. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera un sufijo único por ejecución (códigos de serie y nombres de tipo que no chocan con ejecuciones anteriores) y ubica la serie de OPS (6.1-17.13) de la carga inicial (data.sql).\n\nRequisito: la carga inicial debe estar en la base (el backend la ejecuta al arrancar).\n\nCada ejecución deja en la base 2 series y 2 tipos de prueba; al final quedan activos. La numeración (generarNumero) no tiene endpoint: se prueba en Java; aquí se consulta el consecutivo.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "codigoSerie", "value": "" },

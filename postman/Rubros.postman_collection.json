@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Rubros presupuestales",
-    "description": "Pruebas del catálogo de rubros presupuestales (códigos de afectación presupuestal). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera códigos y nombres únicos por ejecución y verifica la carga inicial (data.sql): 51 rubros, códigos como texto exacto y orden numérico.\n\nCada ejecución crea 2 rubros de prueba y al final los deja INACTIVOS, para que no aparezcan en los selectores.\n\nLa regla \"el código no cambia si hay contratos\" no se puede probar por API mientras no exista la tabla contrato (el checker provisional responde \"sin contratos\"); está cubierta por las pruebas en Java.",
+    "description": "Pruebas del catálogo de rubros presupuestales (códigos de afectación presupuestal). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera códigos y nombres únicos por ejecución y verifica la carga inicial (data.sql): 51 rubros, códigos como texto exacto y orden numérico.\n\nCada ejecución crea 2 rubros de prueba y al final los deja INACTIVOS, para que no aparezcan en los selectores.\n\nLa regla \"el código no cambia si hay contratos\" no se puede probar por API mientras no exista la tabla contrato (el checker provisional responde \"sin contratos\"); está cubierta por las pruebas en Java.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "codigoCeros", "value": "" },
