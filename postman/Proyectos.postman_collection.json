@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Proyectos",
-    "description": "Pruebas de la API de proyectos. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 prepara los datos: un sufijo único por ejecución, códigos de proyecto que no chocan con ejecuciones anteriores, el tipo CÉDULA DE CIUDADANÍA (lo reutiliza si existe), dos personas naturales para director y una persona jurídica para probar que no puede ser directora.\n\nCada ejecución deja en la base 2 proyectos y 3 terceros de prueba.",
+    "description": "Pruebas de la API de proyectos. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 prepara los datos: un sufijo único por ejecución, códigos de proyecto que no chocan con ejecuciones anteriores, el tipo CÉDULA DE CIUDADANÍA (lo reutiliza si existe), dos personas naturales para director y una persona jurídica para probar que no puede ser directora.\n\nCada ejecución deja en la base 2 proyectos y 3 terceros de prueba.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "codigo", "value": "" },

@@ -16,6 +16,7 @@ import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.UsuarioEntit
 import co.edu.unicauca.contratacionvri.usuario.accesoADatos.repositorios.UsuarioRepositorio;
 import co.edu.unicauca.contratacionvri.usuario.fachadaServicios.DTOPeticion.UsuarioDTOPeticion;
 import co.edu.unicauca.contratacionvri.usuario.fachadaServicios.DTORespuesta.UsuarioDTORespuesta;
+import co.edu.unicauca.contratacionvri.seguridad.UsuarioActual;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -26,6 +27,7 @@ public class UsuarioServicioImpl implements IUsuarioServicio {
     private final UsuarioRepositorio repositorio;
     private final AbogadoRepositorio abogadoRepositorio;
     private final ModelMapper modelMapper;
+    private final UsuarioActual usuarioActual;
 
     @Override
     public List<UsuarioDTORespuesta> listar(Rol rol, Boolean activo) {
@@ -62,6 +64,9 @@ public class UsuarioServicioImpl implements IUsuarioServicio {
             throw new ReglaNegocioException("El usuario " + usuario.getCorreo()
                     + " tiene datos de abogado asociados; no se le puede quitar el rol ABOGADO");
         }
+        if (esElUsuarioActual(id) && peticion.getRol() != Rol.ADMIN) {
+            throw new ReglaNegocioException("No puede quitarse a sí mismo el rol ADMIN: otro administrador debe hacerlo");
+        }
         if (usuario.getGoogleId() != null && !usuario.getCorreo().equals(peticion.getCorreo())) {
             throw new ReglaNegocioException("El usuario ya ingresó con Google; su correo no se puede cambiar");
         }
@@ -73,6 +78,9 @@ public class UsuarioServicioImpl implements IUsuarioServicio {
     @Transactional
     public UsuarioDTORespuesta cambiarEstado(Long id, boolean activo) {
         UsuarioEntity usuario = buscar(id);
+        if (!activo && esElUsuarioActual(id)) {
+            throw new ReglaNegocioException("No puede inactivarse a sí mismo: otro administrador debe hacerlo");
+        }
         usuario.setActivo(activo);
         return aRespuesta(repositorio.save(usuario));
     }
@@ -89,6 +97,11 @@ public class UsuarioServicioImpl implements IUsuarioServicio {
                     + " y se esperaba " + rolEsperado);
         }
         return usuario;
+    }
+
+    /** Evita que el administrador se quede sin acceso por error. */
+    private boolean esElUsuarioActual(Long id) {
+        return usuarioActual.id().filter(id::equals).isPresent();
     }
 
     private UsuarioEntity buscar(Long id) {

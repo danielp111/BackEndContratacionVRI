@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Ordenadores del gasto",
-    "description": "Pruebas del catálogo de ordenadores del gasto (periodos en que una persona natural firma contratos con un cargo). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 verifica la carga inicial (data.sql): los 2 periodos de 2026 con nombre, cédula y cargo listos para el SIRECI. Luego crea una persona natural y una jurídica de prueba con un sufijo único por ejecución. Los periodos de prueba usan fechas de 2029 y 2030 para no cruzarse con los reales.\n\nCada ejecución crea 2 terceros y 2 periodos de prueba; al final deja los periodos INACTIVOS, para que no aparezcan en los selectores.\n\nLa regla \"con contratos no cambian tercero, cargo ni fecha desde\" no se puede probar por API mientras no exista la tabla contrato; está cubierta por las pruebas en Java.",
+    "description": "Pruebas del catálogo de ordenadores del gasto (periodos en que una persona natural firma contratos con un cargo). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 verifica la carga inicial (data.sql): los 2 periodos de 2026 con nombre, cédula y cargo listos para el SIRECI. Luego crea una persona natural y una jurídica de prueba con un sufijo único por ejecución. Los periodos de prueba usan fechas de 2029 y 2030 para no cruzarse con los reales.\n\nCada ejecución crea 2 terceros y 2 periodos de prueba; al final deja los periodos INACTIVOS, para que no aparezcan en los selectores.\n\nLa regla \"con contratos no cambian tercero, cargo ni fecha desde\" no se puede probar por API mientras no exista la tabla contrato; está cubierta por las pruebas en Java.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "tipoCedulaId", "value": "" },

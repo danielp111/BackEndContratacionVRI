@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Abogados",
-    "description": "Pruebas de la API de abogados. Ejecutar en orden con el Collection Runner (o con newman). La carpeta 00 prepara los datos que necesita un abogado: un usuario nuevo con rol ABOGADO, un tipo de identificación y una dependencia (reutiliza los que ya existan). Cada ejecución crea un usuario y un abogado nuevos con un sufijo único, así que se puede correr muchas veces.",
+    "description": "Pruebas de la API de abogados. Ejecutar en orden con el Collection Runner (o con newman). La carpeta 00 prepara los datos que necesita un abogado: un usuario nuevo con rol ABOGADO, un tipo de identificación y una dependencia (reutiliza los que ya existan). Cada ejecución crea un usuario y un abogado nuevos con un sufijo único, así que se puede correr muchas veces.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "usuarioId", "value": "" },

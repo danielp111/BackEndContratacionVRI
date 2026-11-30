@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Dependencias",
-    "description": "Pruebas del catálogo de dependencias. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera nombres únicos por ejecución y verifica la carga inicial (data.sql): las 55 dependencias de la lista de la VRI, con tildes y sin prefijo, y la Vicerrectoría de Investigaciones con id 1.\n\nCada ejecución crea 2 dependencias de prueba y al final las deja INACTIVAS, para que no aparezcan en los selectores.\n\nLa prueba 1.4 (repetido sin tildes) depende de la collation de MySQL: solo pasa contra MySQL.",
+    "description": "Pruebas del catálogo de dependencias. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera nombres únicos por ejecución y verifica la carga inicial (data.sql): las 55 dependencias de la lista de la VRI, con tildes y sin prefijo, y la Vicerrectoría de Investigaciones con id 1.\n\nCada ejecución crea 2 dependencias de prueba y al final las deja INACTIVAS, para que no aparezcan en los selectores.\n\nLa prueba 1.4 (repetido sin tildes) depende de la collation de MySQL: solo pasa contra MySQL.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "sufijo", "value": "" },
     { "key": "dependenciaId", "value": "" },

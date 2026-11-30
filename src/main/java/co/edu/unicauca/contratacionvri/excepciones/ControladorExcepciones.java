@@ -21,6 +21,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.AccesoDenegadoException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
@@ -52,6 +53,11 @@ public class ControladorExcepciones {
     @ExceptionHandler(ReglaNegocioException.class)
     public ResponseEntity<ErrorRespuesta> manejarReglaNegocio(HttpServletRequest req, ReglaNegocioException ex) {
         return construir(req, HttpStatus.BAD_REQUEST, ex.getCodigoError(), ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorRespuesta> manejarAccesoDenegado(HttpServletRequest req, AccesoDenegadoException ex) {
+        return construir(req, HttpStatus.FORBIDDEN, ex.getCodigoError(), ex.getMessage(), null);
     }
 
     // ---------- Validación de la petición ----------

@@ -27,11 +27,12 @@ public class ContratoDetalleSoporte {
     private final ContratoRepositorio contratoRepositorio;
     private final ResumenContratoServicio resumenServicio;
     private final ContratoCdpRepositorio cdpRepositorio;
+    private final ControlAccesoContratos acceso;
 
-    /** Para leer: 404 si no existe. */
+    /** Para leer: 404 si no existe, 403 si el usuario es abogado y el contrato no es suyo. */
     public ContratoEntity contrato(Long id) {
-        return contratoRepositorio.findById(id)
-                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id));
+        return acceso.verificar(contratoRepositorio.findById(id)
+                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id)));
     }
 
     /** Para modificar su detalle: 404 si no existe, 400 si está anulado. */
@@ -44,8 +45,8 @@ public class ContratoDetalleSoporte {
      * transacción. Para los cambios que tocan el dinero o numeran (pagos, modificaciones).
      */
     public ContratoEntity contratoBloqueado(Long id) {
-        return noAnulado(contratoRepositorio.bloquear(id)
-                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id)));
+        return noAnulado(acceso.verificar(contratoRepositorio.bloquear(id)
+                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id))));
     }
 
     /**

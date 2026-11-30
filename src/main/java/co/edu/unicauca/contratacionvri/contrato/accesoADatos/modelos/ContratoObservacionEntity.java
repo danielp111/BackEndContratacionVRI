@@ -55,7 +55,7 @@ public class ContratoObservacionEntity extends EntidadAuditable {
     @Column(name = "texto", nullable = false, updatable = false, length = 390)
     private String texto;
 
-    /** Quién la escribió. Nulo hasta que exista el inicio de sesión. */
+    /** Quién la escribió (el usuario autenticado). Nulo en las cargadas sin usuario. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "autor_id", updatable = false, foreignKey = @ForeignKey(name = "fk_contrato_observacion_autor"))
     private UsuarioEntity autor;
@@ -70,7 +70,7 @@ public class ContratoObservacionEntity extends EntidadAuditable {
     @Column(name = "respuesta", length = 390)
     private String respuesta;
 
-    /** Quién la resolvió. Nulo hasta que exista el inicio de sesión. */
+    /** Quién la resolvió (el usuario autenticado). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "resuelta_por_id", foreignKey = @ForeignKey(name = "fk_contrato_observacion_resuelta_por"))
     private UsuarioEntity resueltaPor;

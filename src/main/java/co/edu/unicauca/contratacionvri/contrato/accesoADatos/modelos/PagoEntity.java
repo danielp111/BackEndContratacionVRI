@@ -53,7 +53,7 @@ public class PagoEntity extends EntidadAuditable {
     @Column(name = "fecha", nullable = false)
     private LocalDate fecha;
 
-    /** Quién lo registró. Nulo hasta que exista el inicio de sesión. */
+    /** Quién lo registró (el usuario autenticado). Nulo en los pagos cargados sin usuario. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "registrado_por", updatable = false, foreignKey = @ForeignKey(name = "fk_pago_registrado_por"))
     @Setter(AccessLevel.NONE)

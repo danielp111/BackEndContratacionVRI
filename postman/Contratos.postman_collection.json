@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Contratos",
-    "description": "Pruebas del contrato: creación y numeración, datos del abogado, reglas, estados, cierre del financiero, anulación, observaciones por campo y búsquedas. Ejecutar COMPLETA y EN ORDEN (Collection Runner o newman).\n\nCada ejecución crea su propia serie documental (99.<sufijo>-1) y su tipo de contrato, para no gastar los números reales de las series de la VRI, además de un abogado, terceros, un periodo de ordenador y un proyecto. Al final anula el contrato que quedó en trámite e inactiva la serie, el tipo, el ordenador y el abogado de prueba.",
+    "description": "Pruebas del contrato: creación y numeración, datos del abogado, reglas, estados, cierre del financiero, anulación, observaciones por campo y búsquedas. Ejecutar COMPLETA y EN ORDEN (Collection Runner o newman).\n\nCada ejecución crea su propia serie documental (99.<sufijo>-1) y su tipo de contrato, para no gastar los números reales de las series de la VRI, además de un abogado, terceros, un periodo de ordenador y un proyecto. Al final anula el contrato que quedó en trámite e inactiva la serie, el tipo, el ordenador y el abogado de prueba.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     {
       "key": "baseUrl",
       "value": "http://localhost:8080/api"

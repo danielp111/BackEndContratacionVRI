@@ -88,6 +88,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     private final PagoRepositorio pagoRepositorio;
     private final ResumenContratoServicio resumenServicio;
     private final ContratoDetalleSoporte soporte;
+    private final ControlAccesoContratos acceso;
     private final int aniosAtras;
 
     public ContratoServicioImpl(ContratoRepositorio repositorio, ContratoObservacionRepositorio observacionRepositorio,
@@ -98,6 +99,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                                 IProyectoServicio proyectoServicio, IDependenciaServicio dependenciaServicio,
                                 SeguimientoServicio seguimientoServicio, PagoRepositorio pagoRepositorio,
                                 ResumenContratoServicio resumenServicio, ContratoDetalleSoporte soporte,
+                                ControlAccesoContratos acceso,
                                 @Value("${vri.contrato.anios-atras:1}") int aniosAtras) {
         this.repositorio = repositorio;
         this.observacionRepositorio = observacionRepositorio;
@@ -115,6 +117,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         this.pagoRepositorio = pagoRepositorio;
         this.resumenServicio = resumenServicio;
         this.soporte = soporte;
+        this.acceso = acceso;
         this.aniosAtras = aniosAtras;
     }
 
@@ -127,6 +130,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     @Override
     @Transactional
     public ContratoDTORespuesta crear(ContratoCrearDTOPeticion peticion) {
+        acceso.verificarResponsable(peticion.getResponsableId());
         validarAnioDeCreacion(peticion.getAnio());
         TipoContratoEntity tipo = tipoRepositorio.findById(peticion.getTipoContratoId()).orElseThrow(() ->
                 new ReglaNegocioException("El tipo de contrato con id " + peticion.getTipoContratoId() + " no existe"));
@@ -153,6 +157,8 @@ public class ContratoServicioImpl implements IContratoServicio {
     public PaginaRespuesta<ContratoResumenDTORespuesta> buscar(FiltroContratos filtro, int pagina, int tamanio) {
         validarRango("inicio", filtro.getInicioDesde(), filtro.getInicioHasta());
         validarRango("terminación", filtro.getTerminacionDesde(), filtro.getTerminacionHasta());
+        // Un abogado solo ve sus contratos.
+        filtro = filtro.toBuilder().responsableId(acceso.responsableParaListado(filtro.getResponsableId())).build();
         Page<ContratoEntity> resultado = repositorio.findAll(ContratoEspecificaciones.de(criterios(filtro)),
                 PageRequest.of(pagina, tamanio, ORDEN));
         Map<Long, Long> pendientes = pendientesPorContrato(resultado.getContent());
@@ -163,6 +169,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     @Override
     public PaginaRespuesta<ContratoResumenDTORespuesta> buscarDeAbogado(Long abogadoId, FiltroContratos filtro,
                                                                        int pagina, int tamanio) {
+        acceso.responsableParaListado(abogadoId); // 403 si un abogado pide los de otro
         abogadoServicio.consultarPorId(abogadoId); // 404 si no existe
         return buscar(filtro.toBuilder().responsableId(abogadoId).build(), pagina, tamanio);
     }
@@ -171,6 +178,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     @Transactional
     public ContratoDTORespuesta actualizar(Long id, ContratoActualizarDTOPeticion peticion) {
         ContratoEntity contrato = buscarBloqueado(id);
+        acceso.verificarResponsable(peticion.getResponsableId());
         validarNoAnulado(contrato);
         if (peticion.getTipoContratoId() != null && !peticion.getTipoContratoId().equals(contrato.getTipoContrato().getId())) {
             throw new ReglaNegocioException("El tipo de contrato no se puede cambiar: el número " + contrato.getNumero()
@@ -509,9 +517,10 @@ public class ContratoServicioImpl implements IContratoServicio {
 
     // ------------------------------------------------------------------ respuestas
 
+    /** 404 si no existe; 403 si el usuario es abogado y el contrato no es suyo. */
     private ContratoEntity buscarPorId(Long id) {
-        return repositorio.findConDetalleById(id)
-                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id));
+        return acceso.verificar(repositorio.findConDetalleById(id)
+                .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id)));
     }
 
     /** Aviso (no bloquea) si el contratista tiene otros contratos no anulados en el año. */

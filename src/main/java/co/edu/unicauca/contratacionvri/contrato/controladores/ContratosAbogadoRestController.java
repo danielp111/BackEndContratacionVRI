@@ -23,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Contratos de un abogado responsable. Vive en el dominio de contratos para que el dominio abogado
- * no dependa de él. Cuando exista el inicio de sesión, un ABOGADO solo podrá consultar los suyos.
+ * no dependa de él. Un ABOGADO solo puede consultar los suyos (403 con otro abogadoId).
  */
 @RestController
 @RequestMapping("/api/abogados/{abogadoId}/contratos")

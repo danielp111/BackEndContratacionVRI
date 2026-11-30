@@ -1,10 +1,12 @@
 {
   "info": {
     "name": "Contratación VRI - Terceros",
-    "description": "Pruebas de la API de terceros (personas naturales y jurídicas). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los ids que guardó la anterior.\n\nLa carpeta 00 prepara los datos: un sufijo único por ejecución (para no chocar con documentos ya creados), los NIT de prueba con su DV esperado calculado con el algoritmo de la DIAN, y los tipos de identificación NIT (código 1) y CÉDULA DE CIUDADANÍA (código 3). Reutiliza los tipos si ya existen.\n\nRequisito: el código SIRECI del NIT debe coincidir con vri.tipo-identificacion.codigo-nit del backend (hoy 1). Si cambia, ajuste la variable codigoNit.\n\nCada ejecución deja en la base 3 terceros de prueba.",
+    "description": "Pruebas de la API de terceros (personas naturales y jurídicas). Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los ids que guardó la anterior.\n\nLa carpeta 00 prepara los datos: un sufijo único por ejecución (para no chocar con documentos ya creados), los NIT de prueba con su DV esperado calculado con el algoritmo de la DIAN, y los tipos de identificación NIT (código 1) y CÉDULA DE CIUDADANÍA (código 3). Reutiliza los tipos si ya existen.\n\nRequisito: el código SIRECI del NIT debe coincidir con vri.tipo-identificacion.codigo-nit del backend (hoy 1). Si cambia, ajuste la variable codigoNit.\n\nCada ejecución deja en la base 3 terceros de prueba.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
+    { "key": "token", "value": "" },
     { "key": "baseUrl", "value": "http://localhost:8080/api" },
     { "key": "codigoNit", "value": "1" },
     { "key": "sufijo", "value": "" },

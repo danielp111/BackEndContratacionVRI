@@ -1,12 +1,26 @@
 package co.edu.unicauca.contratacionvri;
 
+import java.time.Instant;
+import java.util.Date;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -32,6 +46,7 @@ import co.edu.unicauca.contratacionvri.dependencia.accesoADatos.repositorios.Dep
 import co.edu.unicauca.contratacionvri.proyecto.accesoADatos.repositorios.ProyectoRepositorio;
 import co.edu.unicauca.contratacionvri.ordenador.accesoADatos.repositorios.OrdenadorGastoRepositorio;
 import co.edu.unicauca.contratacionvri.rubro.accesoADatos.modelos.RubroEntity;
+import co.edu.unicauca.contratacionvri.seguridad.ConfiguracionTokens;
 import co.edu.unicauca.contratacionvri.rubro.accesoADatos.repositorios.RubroRepositorio;
 import co.edu.unicauca.contratacionvri.tercero.accesoADatos.modelos.PersonaJuridicaEntity;
 import co.edu.unicauca.contratacionvri.tercero.accesoADatos.repositorios.TerceroRepositorio;
@@ -46,16 +61,39 @@ import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol;
 import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.UsuarioEntity;
 import co.edu.unicauca.contratacionvri.usuario.accesoADatos.repositorios.UsuarioRepositorio;
 
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Base de las pruebas de integración: deja la base H2 vacía antes de cada prueba y trae utilidades. */
+/**
+ * Base de las pruebas de integración: deja la base H2 vacía antes de cada prueba y trae utilidades.
+ * Cada petición de {@link #mvc} lleva el token local de {@link #usuarioPruebas} (un ADMIN que se crea
+ * antes de cada prueba), salvo que la prueba envíe su propio Authorization, cambie de usuario con
+ * {@link #comoUsuario} o use {@link #anonimo()}.
+ */
 @SpringBootTest
-@AutoConfigureMockMvc
 public abstract class PruebaIntegracionBase {
 
-    @Autowired
+    /** Correo del ADMIN con el que corren las pruebas. */
+    protected static final String CORREO_ADMIN_PRUEBAS = "admin.pruebas@unicauca.edu.co";
+
     protected MockMvc mvc;
+
+    /** El ADMIN con el que corren las pruebas (se recrea antes de cada una). */
+    protected UsuarioEntity usuarioPruebas;
+
+    /** Token que se envía por defecto; null = ninguno. */
+    private String tokenActual;
+
+    @Autowired
+    private WebApplicationContext contexto;
+
+    @Value("${vri.auth.tokens-locales.clave}")
+    private String claveTokens;
+
+    @Value("${vri.auth.google.client-id}")
+    private String clientId;
 
     @Autowired
     protected ObjectMapper json;
@@ -158,6 +196,63 @@ public abstract class PruebaIntegracionBase {
         catalogoRepositorio.deleteAll();
         catalogosRepositorio.deleteAll();
         dependenciaRepositorio.deleteAll();
+
+        usuarioPruebas = usuario(CORREO_ADMIN_PRUEBAS, Rol.ADMIN);
+        tokenActual = token(CORREO_ADMIN_PRUEBAS);
+        mvc = MockMvcBuilders.webAppContextSetup(contexto)
+                .apply(springSecurity())
+                .defaultRequest(get("/").with(this::tokenPorDefecto))
+                .build();
+    }
+
+    private org.springframework.mock.web.MockHttpServletRequest tokenPorDefecto(
+            org.springframework.mock.web.MockHttpServletRequest peticion) {
+        if (tokenActual != null && peticion.getHeader(HttpHeaders.AUTHORIZATION) == null) {
+            peticion.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + tokenActual);
+        }
+        return peticion;
+    }
+
+    /** Las peticiones siguientes van con el token de este usuario. */
+    protected void comoUsuario(UsuarioEntity usuario) {
+        tokenActual = token(usuario.getCorreo());
+    }
+
+    /** Para una petición sin token: {@code mvc.perform(get(url).with(anonimo()))}. */
+    protected static RequestPostProcessor anonimo() {
+        return peticion -> {
+            peticion.removeHeader(HttpHeaders.AUTHORIZATION);
+            return peticion;
+        };
+    }
+
+    /** Token local válido (como el de herramientas/token-local.py) para el correo, por 1 hora. */
+    protected String token(String correo) {
+        return token(new JWTClaimsSet.Builder()
+                .issuer(ConfiguracionTokens.EMISOR_LOCAL)
+                .audience(clientId)
+                .subject("local:" + correo)
+                .claim("email", correo)
+                .claim("email_verified", true)
+                .claim("hd", correo.substring(correo.indexOf('@') + 1))
+                .issueTime(new Date())
+                .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
+                .build());
+    }
+
+    /** Firma unos claims cualesquiera con la clave local (para probar tokens vencidos, de otro dominio...). */
+    protected String token(JWTClaimsSet claims) {
+        try {
+            SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+            jwt.sign(new MACSigner(claveTokens.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            return jwt.serialize();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    protected String clientIdPruebas() {
+        return clientId;
     }
 
     protected UsuarioEntity usuario(String correo, Rol rol) {
