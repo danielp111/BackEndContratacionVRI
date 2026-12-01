@@ -1,5 +1,9 @@
 package co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.servicios;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +76,22 @@ public class NumeracionServicioImpl implements INumeracionServicio {
                 .map(ConsecutivoEntity::getUltimoNumero).orElse(0);
         return new ConsecutivoDTORespuesta(serieId, serie.getCodigo(), anio, ultimo,
                 INumeracionServicio.formatear(serie.getCodigo(), ultimo + 1));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ConsecutivoDTORespuesta> listarConsecutivos(Integer anio, Boolean activo) {
+        validarAnio(anio);
+        // Dos consultas y sin bloqueo: consultar no reserva ni consume números.
+        Map<Long, Integer> ultimos = consecutivoRepositorio.findByIdAnio(anio).stream()
+                .collect(Collectors.toMap(c -> c.getId().getSerieId(), ConsecutivoEntity::getUltimoNumero));
+        return serieRepositorio.buscar(activo).stream()
+                .map(serie -> {
+                    int ultimo = ultimos.getOrDefault(serie.getId(), 0);
+                    return new ConsecutivoDTORespuesta(serie.getId(), serie.getCodigo(), anio, ultimo,
+                            INumeracionServicio.formatear(serie.getCodigo(), ultimo + 1));
+                })
+                .toList();
     }
 
     private void validarAnio(Integer anio) {

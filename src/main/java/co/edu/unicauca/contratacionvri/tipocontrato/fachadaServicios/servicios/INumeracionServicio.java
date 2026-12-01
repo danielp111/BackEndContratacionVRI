@@ -1,5 +1,7 @@
 package co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.servicios;
 
+import java.util.List;
+
 import co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.DTORespuesta.ConsecutivoDTORespuesta;
 import co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.DTORespuesta.NumeroContrato;
 
@@ -19,6 +21,12 @@ public interface INumeracionServicio {
 
     /** Último número emitido de la serie en el año (0 si ninguno) y el que recibiría el próximo contrato. */
     ConsecutivoDTORespuesta consultarConsecutivo(Long serieId, Integer anio);
+
+    /**
+     * Consecutivo de cada serie en el año, en orden de código. Las series sin números ese año
+     * salen con último 0. activo nulo = todas las series (una inactiva pudo emitir números).
+     */
+    List<ConsecutivoDTORespuesta> listarConsecutivos(Integer anio, Boolean activo);
 
     /** "6.1-17.13" + 23 → "6.1-17.13/023". Desde 1000 crece a 4 dígitos en lugar de fallar. */
     static String formatear(String serieCodigo, int numero) {

@@ -72,6 +72,18 @@ public class SerieDocumentalRestController {
         return ResponseEntity.ok(servicio.cambiarEstado(id, activo));
     }
 
+    /**
+     * GET /api/series-documentales/consecutivos/2026?activo= → el consecutivo de cada serie en el año,
+     * en orden de código (último 0 si la serie no ha emitido números ese año).
+     */
+    @GetMapping("/consecutivos/{anio}")
+    public ResponseEntity<List<ConsecutivoDTORespuesta>> listarConsecutivos(
+            @PathVariable @Min(value = INumeracionServicio.ANIO_MINIMO, message = "El año debe ser 2000 o posterior")
+            @Max(value = INumeracionServicio.ANIO_MAXIMO, message = "El año debe ser 2100 o anterior") Integer anio,
+            @RequestParam(required = false) Boolean activo) {
+        return ResponseEntity.ok(numeracionServicio.listarConsecutivos(anio, activo));
+    }
+
     /** GET /api/series-documentales/{id}/consecutivos/2026 → último número emitido y el siguiente. */
     @GetMapping("/{id}/consecutivos/{anio}")
     public ResponseEntity<ConsecutivoDTORespuesta> consultarConsecutivo(
