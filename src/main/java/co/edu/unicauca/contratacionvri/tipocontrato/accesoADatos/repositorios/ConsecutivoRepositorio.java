@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.tipocontrato.accesoADatos.repositorios;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -50,5 +51,8 @@ public interface ConsecutivoRepositorio extends JpaRepository<ConsecutivoEntity,
     Optional<ConsecutivoEntity> bloquear(@Param("id") ConsecutivoId id);
 
     /** ¿La serie ya emitió algún número en cualquier año? */
+    /** Consecutivos de todas las series en el año, sin bloqueo (solo lectura). */
+    List<ConsecutivoEntity> findByIdAnio(Integer anio);
+
     boolean existsByIdSerieIdAndUltimoNumeroGreaterThan(Long serieId, Integer numero);
 }

@@ -2,6 +2,7 @@ package co.edu.unicauca.contratacionvri.tipocontrato;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,6 +29,7 @@ import co.edu.unicauca.contratacionvri.tipocontrato.accesoADatos.modelos.SerieDo
 import co.edu.unicauca.contratacionvri.tipocontrato.accesoADatos.modelos.TipoContratoEntity;
 import co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.DTORespuesta.NumeroContrato;
 import co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.servicios.INumeracionServicio;
+import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol;
 
 class NumeracionServicioTest extends PruebaIntegracionBase {
 
@@ -228,5 +230,59 @@ class NumeracionServicioTest extends PruebaIntegracionBase {
         mvc.perform(get(url + "1999"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.anio").value("El año debe ser 2000 o posterior"));
+    }
+
+    @Test
+    void listaLosConsecutivosDeTodasLasSeriesEnElAnio() throws Exception {
+        String url = "/api/series-documentales/consecutivos/";
+        SerieDocumentalEntity inactiva = serie("6.1-17.4");
+        inactiva.setActivo(false);
+        serieRepositorio.save(inactiva);
+        consecutivo(serieOps, 2026, 108);
+        consecutivo(inactiva, 2026, 3);
+        consecutivo(serieOps, 2025, 250); // otro año: no se mezcla
+
+        // Todas las series en orden de código; la que no tiene fila sale con 0 y /001.
+        mvc.perform(get(url + "2026"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].serieCodigo").value("6.1-17.13"))
+                .andExpect(jsonPath("$[0].serieId").value(serieOps.getId()))
+                .andExpect(jsonPath("$[0].anio").value(2026))
+                .andExpect(jsonPath("$[0].ultimoNumero").value(108))
+                .andExpect(jsonPath("$[0].siguienteNumero").value("6.1-17.13/109"))
+                .andExpect(jsonPath("$[1].serieCodigo").value("6.1-17.3"))
+                .andExpect(jsonPath("$[1].ultimoNumero").value(0))
+                .andExpect(jsonPath("$[1].siguienteNumero").value("6.1-17.3/001"))
+                .andExpect(jsonPath("$[2].serieCodigo").value("6.1-17.4"))
+                .andExpect(jsonPath("$[2].ultimoNumero").value(3));
+
+        mvc.perform(get(url + "2025")).andExpect(jsonPath("$[0].ultimoNumero").value(250))
+                .andExpect(jsonPath("$[1].ultimoNumero").value(0));
+
+        // Filtro por estado de la serie.
+        mvc.perform(get(url + "2026").param("activo", "true"))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].serieCodigo").value(contains("6.1-17.13", "6.1-17.3")));
+        mvc.perform(get(url + "2026").param("activo", "false"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].serieCodigo").value("6.1-17.4"));
+
+        // Consultar no crea filas ni consume números.
+        mvc.perform(get(url + "2030")).andExpect(jsonPath("$[0].ultimoNumero").value(0));
+        assertThat(consecutivoRepositorio.findByIdAnio(2030)).isEmpty();
+        assertThat(ultimoNumero(serieOps, 2026)).isEqualTo(108);
+
+        mvc.perform(get(url + "2101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.anio").value("El año debe ser 2100 o anterior"));
+    }
+
+    @Test
+    void todosLosRolesConsultanLosConsecutivos() throws Exception {
+        comoUsuario(usuario("vice.consecutivos@unicauca.edu.co", Rol.VICERRECTOR));
+        mvc.perform(get("/api/series-documentales/consecutivos/2026")).andExpect(status().isOk());
+        mvc.perform(get("/api/series-documentales/consecutivos/2026").with(anonimo()))
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Contratación VRI - Tipos de contrato",
-    "description": "Pruebas del catálogo de series documentales, tipos de contrato y consecutivos. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera un sufijo único por ejecución (códigos de serie y nombres de tipo que no chocan con ejecuciones anteriores) y ubica la serie de OPS (6.1-17.13) de la carga inicial (data.sql).\n\nRequisito: la carga inicial debe estar en la base (el backend la ejecuta al arrancar).\n\nCada ejecución deja en la base 2 series y 2 tipos de prueba; al final quedan activos. La numeración (generarNumero) no tiene endpoint: se prueba en Java; aquí se consulta el consecutivo.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
+    "description": "Pruebas del catálogo de series documentales, tipos de contrato y consecutivos. Ejecutar COMPLETA y EN ORDEN con el Collection Runner o con newman: cada petición usa los datos que guardó la anterior.\n\nLa carpeta 00 genera un sufijo único por ejecución (códigos de serie y nombres de tipo que no chocan con ejecuciones anteriores) y ubica la serie de OPS (6.1-17.13) de la carga inicial (data.sql).\n\nRequisito: la carga inicial debe estar en la base (el backend la ejecuta al arrancar).\n\nCada ejecución deja en la base 2 series y 2 tipos de prueba; al final quedan activos. La numeración (generarNumero) no tiene endpoint: se prueba en Java; aquí se consulta el consecutivo, por serie y de todas las series del año.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
@@ -15,6 +15,7 @@
     { "key": "serieOpsId", "value": "" },
     { "key": "serieId", "value": "" },
     { "key": "serieConvenioId", "value": "" },
+    { "key": "ultimoOps", "value": "" },
     { "key": "tipo1Id", "value": "" },
     { "key": "tipo2Id", "value": "" }
   ],
@@ -353,6 +354,90 @@
             }
           ],
           "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/series-documentales/999999999/consecutivos/2026" }
+        },
+        {
+          "name": "2.5 Consecutivos de todas las series en 2026",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const de = id => r.find(c => c.serieId === Number(pm.collectionVariables.get(id)));",
+                  "pm.test('Trae la serie de OPS con sus números', () => {",
+                  "    const ops = de('serieOpsId');",
+                  "    pm.expect(ops.serieCodigo).to.eql('6.1-17.13');",
+                  "    pm.expect(ops.anio).to.eql(2026);",
+                  "    pm.expect(ops.ultimoNumero).to.be.at.least(108);",
+                  "    pm.collectionVariables.set('ultimoOps', ops.ultimoNumero);",
+                  "});",
+                  "pm.test('Las series sin números salen con 0 y /001', () => {",
+                  "    const s = de('serieId');",
+                  "    pm.expect(s.ultimoNumero).to.eql(0);",
+                  "    pm.expect(s.siguienteNumero).to.eql(s.serieCodigo + '/001');",
+                  "    pm.expect(de('serieConvenioId').ultimoNumero).to.eql(0);",
+                  "});",
+                  "pm.test('El siguiente es serie/último + 1 (3 dígitos)', () => r.forEach(c =>",
+                  "    pm.expect(c.siguienteNumero).to.eql(c.serieCodigo + '/' + String(c.ultimoNumero + 1).padStart(3, '0'))));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/series-documentales/consecutivos/2026" }
+        },
+        {
+          "name": "2.6 Coincide con el consecutivo de una sola serie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Mismo último número', () => pm.expect(pm.response.json().ultimoNumero).to.eql(Number(pm.collectionVariables.get('ultimoOps'))));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/series-documentales/{{serieOpsId}}/consecutivos/2026" }
+        },
+        {
+          "name": "2.7 Solo las series inactivas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().map(c => c.serieId);",
+                  "pm.test('No trae las series activas', () => {",
+                  "    pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('serieOpsId')));",
+                  "    pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('serieId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/series-documentales/consecutivos/2026?activo=false" }
+        },
+        {
+          "name": "2.8 Rechazar año fuera de rango en la lista (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica el año', () => pm.expect(pm.response.json().errores.anio).to.eql('El año debe ser 2100 o anterior'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/series-documentales/consecutivos/2101" }
         }
       ]
     },
