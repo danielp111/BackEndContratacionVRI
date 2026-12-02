@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Contratación VRI - Autenticación y permisos",
-    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle y observaciones; no toca los ajenos, ni pagos, ni cierre, ni maestros); VICERRECTOR de solo lectura; ADMIN que reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados y un vicerrector de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados y los usuarios.",
+    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle y observaciones; no toca los ajenos, ni pagos, ni cierre; crea terceros y proyectos pero no los edita ni inactiva, y no escribe en los demás maestros); VICERRECTOR de solo lectura; ADMIN que reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados, un vicerrector, dos terceros y un proyecto de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados, los usuarios, el proyecto y los terceros que creó el abogado.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -129,6 +129,22 @@
     },
     {
       "key": "viceId",
+      "value": ""
+    },
+    {
+      "key": "nitId",
+      "value": ""
+    },
+    {
+      "key": "naturalAbogadoId",
+      "value": ""
+    },
+    {
+      "key": "juridicaAbogadoId",
+      "value": ""
+    },
+    {
+      "key": "proyectoAbogadoId",
       "value": ""
     },
     {
@@ -651,6 +667,44 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"3{{sufijo}}\",\n  \"nombres\": \"Jorge\",\n  \"apellidos\": \"Supervisor P{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "0.14 Tipo de identificación NIT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const i = pm.response.json().find(x => x.codigo === 'NIT');",
+                  "pm.test('Existe NIT', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('nitId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalogos/TIPO_IDENTIFICACION/items?activo=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalogos",
+                "TIPO_IDENTIFICACION",
+                "items"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "true"
+                }
+              ]
             }
           }
         }
@@ -1830,6 +1884,339 @@
               ]
             }
           }
+        },
+        {
+          "name": "3.12 Crea una persona natural",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('naturalAbogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/naturales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "naturales"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"2{{sufijo}}\",\n  \"nombres\": \"Lucía\",\n  \"apellidos\": \"Creada por abogado P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.13 Crea una persona jurídica",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('juridicaAbogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/juridicas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "juridicas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": \"{{nitId}}\",\n  \"numeroDocumento\": \"8{{sufijo}}\",\n  \"razonSocial\": \"Empresa creada por abogado P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.14 Crea un proyecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('proyectoAbogadoId', pm.response.json().idProyecto);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/proyectos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proyectos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idProyecto\": \"3{{sufijo}}\",\n  \"nombre\": \"Proyecto creado por abogado P{{sufijo}}\",\n  \"directorTerceroId\": \"{{naturalAbogadoId}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.15 No edita el tercero que creó: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/naturales/{{naturalAbogadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "naturales",
+                "{{naturalAbogadoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"2{{sufijo}}\",\n  \"nombres\": \"Lucía\",\n  \"apellidos\": \"Cambiada P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.16 No inactiva terceros: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/{{juridicaAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "{{juridicaAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.17 No edita el proyecto que creó: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/proyectos/{{proyectoAbogadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{proyectoAbogadoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idProyecto\": \"{{proyectoAbogadoId}}\",\n  \"nombre\": \"Cambiado P{{sufijo}}\",\n  \"directorTerceroId\": \"{{naturalAbogadoId}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.18 No inactiva proyectos: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proyectos/{{proyectoAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{proyectoAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -2776,6 +3163,102 @@
               ]
             }
           }
+        },
+        {
+          "name": "5.9 No crea terceros: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/naturales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "naturales"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"1{{sufijo}}\",\n  \"nombres\": \"No\",\n  \"apellidos\": \"Debe crearse\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.10 No crea proyectos: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/proyectos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proyectos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idProyecto\": \"4{{sufijo}}\",\n  \"nombre\": \"No debe crearse\",\n  \"directorTerceroId\": \"{{naturalAbogadoId}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -3522,6 +4005,111 @@
                   "key": "token",
                   "value": "{{tokenVice}}",
                   "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.10 Inactivar el proyecto que creó el abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proyectos/{{proyectoAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proyectos",
+                "{{proyectoAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.11 Inactivar la persona natural que creó el abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/{{naturalAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "{{naturalAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7.12 Inactivar la persona jurídica que creó el abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/terceros/{{juridicaAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terceros",
+                "{{juridicaAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
                 }
               ]
             }
