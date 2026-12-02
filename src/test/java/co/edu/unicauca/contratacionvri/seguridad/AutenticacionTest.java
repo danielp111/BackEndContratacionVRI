@@ -200,6 +200,40 @@ class AutenticacionTest extends PruebaIntegracionBase {
         }
 
         @Test
+        void elAbogadoCreaTercerosYProyectosPeroNoLosEditaNiInactiva() throws Exception {
+            long cc = item("TIPO_IDENTIFICACION", "CC", "3", "CÉDULA DE CIUDADANÍA").getId();
+            long nit = item("TIPO_IDENTIFICACION", "NIT", "1", "NIT").getId();
+            UsuarioEntity abogado = usuario("abogado@unicauca.edu.co", Rol.ABOGADO);
+            comoUsuario(abogado);
+
+            Map<String, Object> natural = Map.of("tipoIdentificacionId", cc, "numeroDocumento", "1061000111",
+                    "nombres", "Rosa", "apellidos", "Contratista");
+            long naturalId = crear("/api/terceros/naturales", natural);
+            long juridicaId = crear("/api/terceros/juridicas",
+                    Map.of("tipoIdentificacionId", nit, "numeroDocumento", "900123456", "razonSocial", "Empresa SAS"));
+            long proyectoId = crear("/api/proyectos",
+                    Map.of("idProyecto", 5019, "nombre", "Proyecto de prueba", "directorTerceroId", naturalId));
+            assertThat(terceroRepositorio.findById(naturalId).orElseThrow().getCreadoPor()).isEqualTo(abogado.getId());
+
+            // Editar e inactivar sigue siendo del ADMIN.
+            mvc.perform(put("/api/terceros/naturales/" + naturalId).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(natural))).andExpect(status().isForbidden());
+            mvc.perform(patch("/api/terceros/" + juridicaId + "/estado").param("activo", "false"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(put("/api/proyectos/" + proyectoId).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(patch("/api/proyectos/" + proyectoId + "/estado").param("activo", "false"))
+                    .andExpect(status().isForbidden());
+
+            // El vicerrector no los crea.
+            comoUsuario(usuario("vice@unicauca.edu.co", Rol.VICERRECTOR));
+            for (String url : new String[] { "/api/terceros/naturales", "/api/terceros/juridicas", "/api/proyectos" }) {
+                mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                        .andExpect(status().isForbidden());
+            }
+        }
+
+        @Test
         void elAdminNoPuedeQuitarseSuRolNiInactivarse() throws Exception {
             mvc.perform(put("/api/usuarios/" + usuarioPruebas.getId()).contentType(MediaType.APPLICATION_JSON)
                             .content(json.writeValueAsString(new UsuarioDTOPeticion(CORREO_ADMIN_PRUEBAS, "Admin", Rol.ABOGADO))))

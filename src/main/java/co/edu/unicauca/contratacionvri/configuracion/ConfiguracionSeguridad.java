@@ -59,6 +59,10 @@ public class ConfiguracionSeguridad {
                         .requestMatchers("/api/contratos/*/cierre").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         .requestMatchers("/api/contratos/**").hasAnyRole(ADMIN.name(), ABOGADO.name())
+                        // El abogado registra el contratista, la entidad o el proyecto que necesita su
+                        // contrato. Solo crear: editarlos e inactivarlos sigue siendo del ADMIN.
+                        .requestMatchers(HttpMethod.POST, "/api/terceros/naturales", "/api/terceros/juridicas",
+                                "/api/proyectos").hasAnyRole(ADMIN.name(), ABOGADO.name())
                         .requestMatchers("/api/**").hasRole(ADMIN.name())
                         .anyRequest().denyAll());
         return http.build();
