@@ -1,6 +1,7 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -88,8 +89,18 @@ public class PagoServicio {
         return pago;
     }
 
-    private static void validarFecha(ContratoEntity contrato, PagoDTOPeticion p) {
+    /**
+     * Entre el inicio y el fin de la ejecución: la fecha de terminación si ya se registró; si no, la
+     * terminación estimada (inicio + plazo total con las adiciones en tiempo − 1).
+     */
+    private void validarFecha(ContratoEntity contrato, PagoDTOPeticion p) {
         ContratoDetalleSoporte.noAnteriorA(p.getFecha(), "del pago", contrato.getFechaInicio(), "inicio");
+        LocalDate fin = soporte.finEjecucion(contrato);
+        if (p.getFecha() != null && fin != null && p.getFecha().isAfter(fin)) {
+            throw new ReglaNegocioException("La fecha del pago (" + p.getFecha().format(ContratoDetalleSoporte.FECHA)
+                    + ") no puede ser posterior al fin de la ejecución del contrato " + contrato.getNumero()
+                    + " (" + fin.format(ContratoDetalleSoporte.FECHA) + "): ya cumplió su plazo");
+        }
     }
 
     /** Aviso (no bloquea) si se pagan más pagos de los pactados. */

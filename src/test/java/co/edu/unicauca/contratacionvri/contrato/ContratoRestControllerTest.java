@@ -351,7 +351,7 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
 
             enviar("PATCH", URL + "/" + id + "/cierre", Map.of("fechaTerminacion", fecha(7, 10)))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("TERMINADO"));
-            pagar(id, 10000000, fecha(7, 15));
+            pagar(id, 10000000, fecha(7, 10));
             enviar("PATCH", URL + "/" + id + "/cierre", Map.of("fechaTerminacion", fecha(7, 10),
                     "fechaActaFinal", fecha(7, 25), "fechaCertificacionPago", fecha(7, 20)))
                     .andExpect(status().isOk())

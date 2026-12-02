@@ -398,6 +398,32 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         }
 
         @Test
+        void noSePagaDespuesDelFinDeLaEjecucion() throws Exception {
+            // Inicio 12/03 y 120 días: la terminación estimada es el 09/07.
+            long c = contratoEnEjecucion();
+            long pago = idDe(enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(7, 9))));
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(7, 10)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString(
+                            "no puede ser posterior al fin de la ejecución del contrato 6.1-17.13/001 (" + fecha(7, 9) + ")")));
+            enviar("PUT", url(c, "pagos/" + pago), Map.of("valor", 1000, "fecha", fecha(7, 10)))
+                    .andExpect(status().isBadRequest());
+
+            // Una adición en tiempo corre el fin.
+            enviar("POST", url(c, "modificaciones"), adicion(enTiempo, null, 10, fecha(6, 1))).andExpect(status().isCreated());
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(7, 19))).andExpect(status().isCreated());
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(7, 20))).andExpect(status().isBadRequest());
+
+            // Con fecha de terminación, el fin es esa fecha aunque el plazo diga otra cosa.
+            long terminado = contratoEnEjecucion();
+            enviar("PATCH", URL + "/" + terminado + "/cierre", Map.of("fechaTerminacion", fecha(6, 30))).andExpect(status().isOk());
+            enviar("POST", url(terminado, "pagos"), Map.of("valor", 1000, "fecha", fecha(7, 1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString("(" + fecha(6, 30) + ")")));
+            enviar("POST", url(terminado, "pagos"), Map.of("valor", 1000, "fecha", fecha(6, 30))).andExpect(status().isCreated());
+        }
+
+        @Test
         void avisaSiSePaganMasPagosDeLosPactados() throws Exception {
             Map<String, Object> p = enEjecucion();
             p.put("numeroPagos", 1);
@@ -418,7 +444,7 @@ class ContratoDetalleTest extends ContratoPruebaBase {
             enviar("PATCH", URL + "/" + c + "/cierre", cierre)
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("Para registrar el acta final faltan pagos: se pactaron 2 y hay 1 registrado"));
-            long ultimo = idDe(enviar("POST", url(c, "pagos"), Map.of("valor", 5000000, "fecha", fecha(7, 15))));
+            long ultimo = idDe(enviar("POST", url(c, "pagos"), Map.of("valor", 5000000, "fecha", fecha(7, 5))));
             enviar("PATCH", URL + "/" + c + "/cierre", cierre).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("LIQUIDADO"));
             mvc.perform(delete(url(c, "pagos/" + ultimo)))
                     .andExpect(status().isBadRequest())
