@@ -1,12 +1,15 @@
 {
   "info": {
     "name": "Contratación VRI - Detalle del contrato",
-    "description": "Pruebas del detalle del contrato: supervisores, CDP, RP, UNSPSC, pólizas, modificaciones, pagos y campos calculados (valor final, saldo, avances). Ejecutar COMPLETA y EN ORDEN (Collection Runner o newman).\n\nCada ejecución crea su propia serie (98.<sufijo>-1) y tipo de contrato, un abogado, terceros, un ordenador y un proyecto, y un contrato que termina liquidado. Al final inactiva la serie, el tipo, el ordenador y el abogado.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...",
+    "description": "Pruebas del detalle del contrato: supervisores, CDP, RP, UNSPSC, pólizas, modificaciones, pagos y campos calculados (valor final, saldo, avances). Ejecutar COMPLETA y EN ORDEN (Collection Runner o newman).\n\nCada ejecución crea su propia serie (98.<sufijo>-1) y tipo de contrato, un abogado, terceros, un ordenador y un proyecto, y un contrato que termina liquidado. Al final inactiva la serie, el tipo, el ordenador y el abogado.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...\n\nEl contrato lo crea el abogado de prueba (crear contratos es solo del ABOGADO): la colección firma su token con {{claveTokens}}, la clave VRI_CLAVE_TOKENS_LOCALES del .env (perfil dev). Con newman: --env-var claveTokens=...",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
   "variable": [
     { "key": "token", "value": "" },
+    { "key": "claveTokens", "value": "" },
+    { "key": "clientId", "value": "25214454046-i2uktrrb8nuo3dqnufnssb3qrfd3769u.apps.googleusercontent.com" },
+    { "key": "tokenAbogado", "value": "" },
     {
       "key": "baseUrl",
       "value": "http://localhost:8080/api"
@@ -511,7 +514,19 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('usuarioId', pm.response.json().id);"
+                  "pm.collectionVariables.set('usuarioId', pm.response.json().id);",
+                  "// Token del abogado de prueba: crear contratos es solo del ABOGADO. Firma HS256 como herramientas/token-local.py.",
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = { iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 3600 };",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenAbogado', firmar('detalle' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co'));"
                 ]
               }
             }
@@ -786,6 +801,7 @@
                 "value": "application/json"
               }
             ],
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenAbogado}}", "type": "string" }] },
             "url": "{{baseUrl}}/contratos",
             "body": {
               "mode": "raw",
