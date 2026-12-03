@@ -16,4 +16,8 @@ public interface ContratoUnspscRepositorio extends JpaRepository<ContratoUnspscE
     Optional<ContratoUnspscEntity> findByIdAndContratoId(Long id, Long contratoId);
 
     boolean existsByContratoIdAndCodigoUnspsc(Long contratoId, String codigoUnspsc);
+
+    boolean existsByContratoId(Long contratoId);
+
+    long countByContratoId(Long contratoId);
 }

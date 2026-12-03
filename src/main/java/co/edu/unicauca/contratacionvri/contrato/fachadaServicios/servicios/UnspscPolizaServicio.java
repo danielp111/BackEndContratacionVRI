@@ -21,7 +21,10 @@ import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaE
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
 import lombok.RequiredArgsConstructor;
 
-/** Códigos UNSPSC y pólizas del contrato: listas simples sin reglas de dinero. */
+/**
+ * Códigos UNSPSC y pólizas del contrato: listas simples sin reglas de dinero. La suscripción exige
+ * al menos un código UNSPSC (lo valida {@code ContratoServicioImpl}).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -55,11 +58,22 @@ public class UnspscPolizaServicio {
         return new UnspscDTORespuesta(u.getId(), u.getCodigoUnspsc());
     }
 
+    /** No se quita el único código de un contrato suscrito (la suscripción lo exige): se agrega otro y luego se quita. */
     @Transactional
     public void eliminarUnspsc(Long contratoId, Long id) {
-        soporte.contratoEditable(contratoId);
-        unspscRepositorio.delete(unspscRepositorio.findByIdAndContratoId(id, contratoId).orElseThrow(() ->
-                new EntidadNoExisteException("No existe el código UNSPSC con id " + id + " en el contrato con id " + contratoId)));
+        ContratoEntity contrato = soporte.contratoEditable(contratoId);
+        ContratoUnspscEntity u = unspscRepositorio.findByIdAndContratoId(id, contratoId).orElseThrow(() ->
+                new EntidadNoExisteException("No existe el código UNSPSC con id " + id + " en el contrato con id " + contratoId));
+        if (contrato.getFechaSuscripcion() != null && unspscRepositorio.countByContratoId(contratoId) <= 1) {
+            throw new ReglaNegocioException("No se puede quitar el código UNSPSC " + u.getCodigoUnspsc() + ": es el único del contrato "
+                    + contrato.getNumero() + ", que ya está suscrito. Agregue otro antes de quitarlo");
+        }
+        unspscRepositorio.delete(u);
+    }
+
+    /** ¿El contrato tiene al menos un código UNSPSC? Un contrato sin guardar no tiene ninguno. */
+    public boolean tieneUnspsc(ContratoEntity contrato) {
+        return contrato.getId() != null && unspscRepositorio.existsByContratoId(contrato.getId());
     }
 
     // ------------------------------------------------------------------ pólizas

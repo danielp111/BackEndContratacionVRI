@@ -102,16 +102,20 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         }
 
         @Test
-        void laSuscripcionExigeElCdpYElInicioElRp() throws Exception {
+        void laSuscripcionExigeElCdpYElUnspscYElInicioElRp() throws Exception {
             long c = crearContratoId(completo());
             designarSupervisor(c);
             Map<String, Object> p = completo();
             p.put("fechaSuscripcion", fecha(3, 10));
             enviar("PUT", URL + "/" + c, p)
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.mensaje").value("Para registrar la suscripción faltan: CDP"));
+                    .andExpect(jsonPath("$.mensaje").value("Para registrar la suscripción faltan: CDP, código UNSPSC"));
 
             enviar("POST", url(c, "cdp"), Map.of("numero", "CDP-1")).andExpect(status().isCreated());
+            enviar("PUT", URL + "/" + c, p)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("Para registrar la suscripción faltan: código UNSPSC"));
+            enviar("POST", url(c, "unspsc"), Map.of("codigo", "80111600")).andExpect(status().isCreated());
             enviar("PUT", URL + "/" + c, p).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("SUSCRITO"));
 
             p.put("fechaInicio", fecha(3, 12));
@@ -206,6 +210,19 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         }
 
         @Test
+        void noQuitaElUnicoUnspscDeUnSuscrito() throws Exception {
+            long c = contratoEnEjecucion();
+            long id = idDelUnico(url(c, "unspsc"));
+            mvc.perform(delete(url(c, "unspsc/" + id)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("No se puede quitar el código UNSPSC 43211500: es el único del contrato "
+                            + "6.1-17.13/001, que ya está suscrito. Agregue otro antes de quitarlo"));
+            enviar("POST", url(c, "unspsc"), Map.of("codigo", "80111600")).andExpect(status().isCreated());
+            mvc.perform(delete(url(c, "unspsc/" + id))).andExpect(status().isNoContent());
+            mvc.perform(get(url(c, "unspsc"))).andExpect(jsonPath("$[*].codigo", contains("80111600")));
+        }
+
+        @Test
         void polizasConAseguradoraDelCatalogo() throws Exception {
             long c = crearContratoId(minimo());
             long id = idDe(enviar("POST", url(c, "polizas"), Map.of("numero", "cu-001", "aseguradoraId", mundial.getId(),
@@ -296,7 +313,7 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         @Test
         void laSuscripcionExigeElSupervisorYElTipoNoCambiaSiNoCuadra() throws Exception {
             long c = crearContratoId(completo());
-            registrarCdpYRp(c);
+            registrarDocumentosBase(c);
             Map<String, Object> p = completo();
             p.put("fechaSuscripcion", fecha(3, 10));
             enviar("PUT", URL + "/" + c, p)

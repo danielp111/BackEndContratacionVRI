@@ -810,7 +810,7 @@
           }
         },
         {
-          "name": "1.2 La suscripción exige el CDP y el supervisor",
+          "name": "1.2 La suscripción exige el CDP, el código UNSPSC y el supervisor",
           "event": [
             {
               "listen": "prerequest",
@@ -841,7 +841,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include(\"Para registrar la suscripción faltan: CDP, supervisor\"));"
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include(\"Para registrar la suscripción faltan: CDP, código UNSPSC, supervisor\"));"
                 ]
               }
             }
@@ -1003,6 +1003,34 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"numero\": \"RP-0001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.5d Registrar el código UNSPSC (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/unspsc",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"43211500\"\n}"
             }
           }
         },

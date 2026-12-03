@@ -1240,6 +1240,34 @@
           }
         },
         {
+          "name": "2.5e Registrar el código UNSPSC (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato1}}/unspsc",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"43211500\"\n}"
+            }
+          }
+        },
+        {
           "name": "2.5 Suscribir con todos los datos: calcula valor inicial y porcentaje de anticipo",
           "event": [
             {
