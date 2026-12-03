@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Contratación VRI - Autenticación y permisos",
-    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle; lee sus observaciones pero no las agrega ni resuelve; no toca los ajenos, ni pagos, cierre ni anulación; crea terceros y proyectos pero no los edita ni inactiva, y no escribe en los demás maestros); VICERRECTOR de solo lectura; ADMIN que no crea contratos, observa, reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados, un vicerrector, dos terceros y un proyecto de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados, los usuarios, el proyecto y los terceros que creó el abogado.",
+    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle; lee sus observaciones pero no las agrega ni resuelve; no toca los ajenos, ni pagos, cierre ni anulación; crea terceros y proyectos pero no los edita ni inactiva; actualiza sus datos de contacto, y no escribe en los demás maestros); VICERRECTOR de solo lectura; ADMIN que no crea contratos, observa, reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados, un vicerrector, dos terceros y un proyecto de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados, los usuarios, el proyecto y los terceros que creó el abogado.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2414,6 +2414,110 @@
               ]
             }
           }
+        },
+        {
+          "name": "3.19 Actualiza sus datos de contacto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Su ficha, con el contacto nuevo y lo demás igual', () => {",
+                  "    pm.expect(r.id).to.eql(Number(pm.collectionVariables.get('abogadoId')));",
+                  "    pm.expect(r.correoInstitucional).to.eql('abogado.' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co');",
+                  "    pm.expect(r.telefono).to.eql('312 000 0000');",
+                  "    pm.expect(r.tarjetaProfesional).to.eql('TP-' + pm.collectionVariables.get('sufijo'));",
+                  "    pm.expect(r.numeroDocumento).to.eql('PA' + pm.collectionVariables.get('sufijo'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "yo"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correoInstitucional\": \"Abogado.{{sufijo}}@Unicauca.edu.co\",\n  \"telefono\": \"312 000 0000\",\n  \"tarjetaProfesional\": \"TP-{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.20 No edita su ficha completa: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/{{abogadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "{{abogadoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"{{usuarioAbogadoId}}\",\n  \"tipoIdentificacionId\": \"{{ccId}}\",\n  \"numeroDocumento\": \"PA{{sufijo}}\",\n  \"nombres\": \"Abogado\",\n  \"apellidos\": \"Cambiado {{sufijo}}\",\n  \"tipoVinculacion\": \"PLANTA\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -3444,6 +3548,55 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"idProyecto\": \"4{{sufijo}}\",\n  \"nombre\": \"No debe crearse\",\n  \"directorTerceroId\": \"{{naturalAbogadoId}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVice}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.11 No tiene datos de abogado que editar: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/abogados/yo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "abogados",
+                "yo"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telefono\": \"3120000000\"\n}"
             },
             "auth": {
               "type": "bearer",

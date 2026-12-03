@@ -23,7 +23,8 @@ import co.edu.unicauca.contratacionvri.seguridad.ManejadorErroresSeguridad;
  * <pre>
  * Todos los roles              GET /api/** (salvo usuarios), GET /api/auth/yo
  * ADMIN                        todo: usuarios, maestros, catálogos y contratos (pagos y cierre incluidos)
- * ABOGADO (y ADMIN)            escribir en /api/contratos/** salvo pagos y cierre
+ * ABOGADO (y ADMIN)            escribir en /api/contratos/** salvo pagos, cierre, anular y observaciones
+ * ABOGADO                      crear contratos (POST /api/contratos) y sus datos de contacto (PUT /api/abogados/yo)
  * VICERRECTOR                  solo lectura
  * </pre>
  */
@@ -69,6 +70,8 @@ public class ConfiguracionSeguridad {
                         // contrato. Solo crear: editarlos e inactivarlos sigue siendo del ADMIN.
                         .requestMatchers(HttpMethod.POST, "/api/terceros/naturales", "/api/terceros/juridicas",
                                 "/api/proyectos").hasAnyRole(ADMIN.name(), ABOGADO.name())
+                        // El abogado actualiza sus propios datos de contacto; al resto los edita el ADMIN (PUT /{id}).
+                        .requestMatchers(HttpMethod.PUT, "/api/abogados/yo").hasRole(ABOGADO.name())
                         .requestMatchers("/api/**").hasRole(ADMIN.name())
                         .anyRequest().denyAll());
         return http.build();

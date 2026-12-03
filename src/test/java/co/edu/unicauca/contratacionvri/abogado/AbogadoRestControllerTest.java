@@ -208,6 +208,100 @@ class AbogadoRestControllerTest extends PruebaIntegracionBase {
         mvc.perform(get(URL)).andExpect(jsonPath("$", hasSize(2)));
     }
 
+    /** Crea el abogado (como ADMIN) y devuelve su id. */
+    private long crearAbogado(UsuarioEntity u, String documento) throws Exception {
+        String r = mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(peticion(u, documento))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(r).get("id").asLong();
+    }
+
+    private static String contacto(String correo, String telefono, String tarjeta) {
+        StringBuilder s = new StringBuilder("{");
+        s.append("\"correoInstitucional\":").append(correo == null ? "null" : "\"" + correo + "\"");
+        s.append(",\"telefono\":").append(telefono == null ? "null" : "\"" + telefono + "\"");
+        s.append(",\"tarjetaProfesional\":").append(tarjeta == null ? "null" : "\"" + tarjeta + "\"");
+        return s.append("}").toString();
+    }
+
+    @Test
+    void elAbogadoActualizaSusDatosDeContactoYNadaMas() throws Exception {
+        UsuarioEntity u = abogadoUsuario("ana@unicauca.edu.co");
+        long id = crearAbogado(u, "1061000111");
+
+        comoUsuario(u);
+        mvc.perform(put(URL + "/yo").contentType(MediaType.APPLICATION_JSON)
+                        .content(contacto("  Ana.Nueva@Unicauca.edu.co ", "312 000 0000", null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.correoInstitucional").value("ana.nueva@unicauca.edu.co"))
+                .andExpect(jsonPath("$.telefono").value("312 000 0000"))
+                .andExpect(jsonPath("$.tarjetaProfesional").doesNotExist())
+                // Lo que no es de contacto no cambia.
+                .andExpect(jsonPath("$.nombres").value("Ana María"))
+                .andExpect(jsonPath("$.numeroDocumento").value("1061000111"))
+                .andExpect(jsonPath("$.cargo").value("Abogada"))
+                .andExpect(jsonPath("$.tipoVinculacion").value("CONTRATISTA"))
+                .andExpect(jsonPath("$.dependenciaId").value(juridica.getId()))
+                .andExpect(jsonPath("$.activo").value(true));
+
+        mvc.perform(get(URL + "/" + id))
+                .andExpect(jsonPath("$.correoInstitucional").value("ana.nueva@unicauca.edu.co"));
+    }
+
+    @Test
+    void misDatosValidaElFormato() throws Exception {
+        UsuarioEntity u = abogadoUsuario("ana@unicauca.edu.co");
+        crearAbogado(u, "1061000111");
+
+        comoUsuario(u);
+        mvc.perform(put(URL + "/yo").contentType(MediaType.APPLICATION_JSON)
+                        .content(contacto("ana@gmail.com", "abc", "x".repeat(41))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigoError").value("GC-0005"))
+                .andExpect(jsonPath("$.errores.correoInstitucional").exists())
+                .andExpect(jsonPath("$.errores.telefono").exists())
+                .andExpect(jsonPath("$.errores.tarjetaProfesional").exists());
+    }
+
+    @Test
+    void misDatosSoloParaUnAbogadoActivoConFicha() throws Exception {
+        String cuerpo = contacto(null, "3120000000", null);
+
+        // Sin token: 401.
+        mvc.perform(put(URL + "/yo").with(anonimo()).contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isUnauthorized());
+
+        // El ADMIN (que edita con PUT /{id}) y el vicerrector: 403.
+        mvc.perform(put(URL + "/yo").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codigoError").value("GC-0012"));
+        comoUsuario(usuario("vice@unicauca.edu.co", Rol.VICERRECTOR));
+        mvc.perform(put(URL + "/yo").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isForbidden());
+
+        // Un usuario ABOGADO sin ficha de abogado: 403.
+        comoUsuario(abogadoUsuario("sinficha@unicauca.edu.co"));
+        mvc.perform(put(URL + "/yo").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Su usuario no tiene datos de abogado: pida a un administrador que los registre"));
+
+        // Con la ficha inactiva: 400.
+        UsuarioEntity u = abogadoUsuario("ana@unicauca.edu.co");
+        comoUsuario(usuarioPruebas);
+        long id = crearAbogado(u, "1061000111");
+        mvc.perform(patch(URL + "/" + id + "/estado").param("activo", "false")).andExpect(status().isOk());
+        comoUsuario(u);
+        mvc.perform(put(URL + "/yo").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("Sus datos de abogado están inactivos: no se pueden modificar"));
+
+        // El abogado no edita su ficha completa: 403.
+        mvc.perform(put(URL + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(peticion(u, "1061000111"))))
+                .andExpect(status().isForbidden());
+    }
+
     @Test
     void respondeErroresConFormatoUniforme() throws Exception {
         mvc.perform(get(URL + "/999999"))

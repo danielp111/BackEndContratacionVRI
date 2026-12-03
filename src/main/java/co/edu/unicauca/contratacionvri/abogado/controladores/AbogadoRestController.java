@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.DTOPeticion.AbogadoDTOPeticion;
+import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.DTOPeticion.DatosContactoAbogadoDTOPeticion;
 import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.DTORespuesta.AbogadoDTORespuesta;
 import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.servicios.IAbogadoServicio;
 import jakarta.validation.Valid;
@@ -49,6 +50,16 @@ public class AbogadoRestController {
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(creado.getId()).toUri();
         return ResponseEntity.created(ubicacion).body(creado);
+    }
+
+    /**
+     * PUT /api/abogados/yo: el abogado de la sesión actualiza su correo institucional, teléfono y
+     * tarjeta profesional (solo ABOGADO). Lo demás de su ficha lo cambia el ADMIN con PUT /{id}.
+     */
+    @PutMapping("/yo")
+    public ResponseEntity<AbogadoDTORespuesta> actualizarMisDatos(
+            @Valid @RequestBody DatosContactoAbogadoDTOPeticion peticion) {
+        return ResponseEntity.ok(servicio.actualizarMisDatos(peticion));
     }
 
     @PutMapping("/{id}")
