@@ -3,6 +3,7 @@ package co.edu.unicauca.contratacionvri.contrato;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,6 +11,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 
 import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol;
 
@@ -21,7 +23,7 @@ class ContratoPermisosTest extends ContratoPruebaBase {
 
     @BeforeEach
     void contratos() throws Exception {
-        // Los crea el ADMIN de las pruebas, a nombre de cada abogado.
+        // Los crea cada abogado (enviar() usa el token del responsable).
         deLaura = crearContratoId(minimo());
         Map<String, Object> m = minimo();
         m.put("responsableId", carlos.getId());
@@ -65,9 +67,39 @@ class ContratoPermisosTest extends ContratoPruebaBase {
 
         // Los suyos sí.
         enviar("POST", URL + "/" + deLaura + "/cdp", Map.of("numero", "CDP-1")).andExpect(status().isCreated());
-        enviar("POST", URL + "/" + deLaura + "/observaciones", Map.of("campo", "OBJETO", "texto", "Revisar"))
+    }
+
+    @Test
+    void lasObservacionesYLaAnulacionSonDelAdminYElAbogadoLasLee() throws Exception {
+        comoUsuario(usuarioPruebas);
+        String texto = enviar("POST", URL + "/" + deLaura + "/observaciones", Map.of("campo", "OBJETO", "texto", "Revisar"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.autorId").value(laura.getUsuario().getId()));
+                .andExpect(jsonPath("$.autorId").value(usuarioPruebas.getId()))
+                .andReturn().getResponse().getContentAsString();
+        long observacion = json.readTree(texto).get("id").asLong();
+
+        comoUsuario(laura.getUsuario());
+        mvc.perform(get(URL + "/" + deLaura + "/observaciones")).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(get(URL + "/" + deLaura + "/observaciones/conteo")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendientes").value(1));
+        enviar("POST", URL + "/" + deLaura + "/observaciones", Map.of("campo", "OBJETO", "texto", "Revisar"))
+                .andExpect(status().isForbidden());
+        enviar("PATCH", URL + "/" + deLaura + "/observaciones/" + observacion + "/resolver", Map.of("respuesta", "Listo"))
+                .andExpect(status().isForbidden());
+        enviar("PATCH", URL + "/" + deLaura + "/anular", Map.of("motivo", "No se usó")).andExpect(status().isForbidden());
+
+        comoUsuario(usuarioPruebas);
+        enviar("PATCH", URL + "/" + deLaura + "/observaciones/" + observacion + "/resolver", Map.of("respuesta", "Listo"))
+                .andExpect(status().isOk());
+        enviar("PATCH", URL + "/" + deLaura + "/anular", Map.of("motivo", "No se usó")).andExpect(status().isOk());
+    }
+
+    @Test
+    void elAdminNoCreaContratos() throws Exception {
+        comoUsuario(usuarioPruebas);
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(minimo())))
+                .andExpect(status().isForbidden());
     }
 
     @Test

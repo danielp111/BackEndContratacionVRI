@@ -86,6 +86,9 @@ public abstract class PruebaIntegracionBase {
     /** Token que se envía por defecto; null = ninguno. */
     private String tokenActual;
 
+    /** Correo del usuario de {@link #tokenActual}. */
+    private String correoActual;
+
     @Autowired
     private WebApplicationContext contexto;
 
@@ -199,6 +202,7 @@ public abstract class PruebaIntegracionBase {
 
         usuarioPruebas = usuario(CORREO_ADMIN_PRUEBAS, Rol.ADMIN);
         tokenActual = token(CORREO_ADMIN_PRUEBAS);
+        correoActual = CORREO_ADMIN_PRUEBAS;
         mvc = MockMvcBuilders.webAppContextSetup(contexto)
                 .apply(springSecurity())
                 .defaultRequest(get("/").with(this::tokenPorDefecto))
@@ -216,6 +220,12 @@ public abstract class PruebaIntegracionBase {
     /** Las peticiones siguientes van con el token de este usuario. */
     protected void comoUsuario(UsuarioEntity usuario) {
         tokenActual = token(usuario.getCorreo());
+        correoActual = usuario.getCorreo();
+    }
+
+    /** Las peticiones van con el ADMIN de las pruebas (no se cambió de usuario). */
+    protected boolean vaComoAdminDePruebas() {
+        return CORREO_ADMIN_PRUEBAS.equals(correoActual);
     }
 
     /** Para una petición sin token: {@code mvc.perform(get(url).with(anonimo()))}. */
