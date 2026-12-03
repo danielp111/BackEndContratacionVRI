@@ -85,6 +85,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     private final IProyectoServicio proyectoServicio;
     private final IDependenciaServicio dependenciaServicio;
     private final SeguimientoServicio seguimientoServicio;
+    private final DocumentoPresupuestalServicio documentoServicio;
     private final PagoRepositorio pagoRepositorio;
     private final ResumenContratoServicio resumenServicio;
     private final ContratoDetalleSoporte soporte;
@@ -97,7 +98,8 @@ public class ContratoServicioImpl implements IContratoServicio {
                                 IClaseContratoServicio claseServicio, IOrdenadorGastoServicio ordenadorServicio,
                                 ICatalogoItemServicio catalogoServicio, IRubroServicio rubroServicio,
                                 IProyectoServicio proyectoServicio, IDependenciaServicio dependenciaServicio,
-                                SeguimientoServicio seguimientoServicio, PagoRepositorio pagoRepositorio,
+                                SeguimientoServicio seguimientoServicio, DocumentoPresupuestalServicio documentoServicio,
+                                PagoRepositorio pagoRepositorio,
                                 ResumenContratoServicio resumenServicio, ContratoDetalleSoporte soporte,
                                 ControlAccesoContratos acceso,
                                 @Value("${vri.contrato.anios-atras:1}") int aniosAtras) {
@@ -114,6 +116,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         this.proyectoServicio = proyectoServicio;
         this.dependenciaServicio = dependenciaServicio;
         this.seguimientoServicio = seguimientoServicio;
+        this.documentoServicio = documentoServicio;
         this.pagoRepositorio = pagoRepositorio;
         this.resumenServicio = resumenServicio;
         this.soporte = soporte;
@@ -272,6 +275,7 @@ public class ContratoServicioImpl implements IContratoServicio {
 
         asignarPresupuesto(c, p.getPresupuesto() == null ? new PresupuestoDTOPeticion() : p.getPresupuesto());
         validarSuscripcionCompleta(c);
+        validarRpParaInicio(c);
     }
 
     private void asignarPresupuesto(ContratoEntity c, PresupuestoDTOPeticion p) {
@@ -389,9 +393,20 @@ public class ContratoServicioImpl implements IContratoServicio {
         faltaSi(faltan, pr.getFuenteFinanciacion(), "fuente de financiación");
         faltaSi(faltan, pr.getTipoAnticipo(), "tipo de anticipo");
         faltaSi(faltan, pr.getDependenciaSolicitante(), "dependencia que solicita");
+        if (!documentoServicio.tieneAlguno(TipoDocumentoPresupuestal.CDP, c)) {
+            faltan.add("CDP");
+        }
         faltan.addAll(seguimientoServicio.rolesFaltantes(c));
         if (!faltan.isEmpty()) {
             throw new ReglaNegocioException("Para registrar la suscripción faltan: " + String.join(", ", faltan));
+        }
+    }
+
+    /** El inicio de la ejecución exige al menos un registro presupuestal (RP). */
+    private void validarRpParaInicio(ContratoEntity c) {
+        if (c.getFechaInicio() != null && !documentoServicio.tieneAlguno(TipoDocumentoPresupuestal.RP, c)) {
+            throw new ReglaNegocioException("La fecha de inicio exige al menos un registro presupuestal (RP) del contrato "
+                    + c.getNumero() + ": regístrelo antes");
         }
     }
 

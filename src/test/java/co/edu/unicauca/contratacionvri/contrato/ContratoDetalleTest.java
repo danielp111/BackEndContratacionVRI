@@ -65,6 +65,12 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         return json.readTree(r.andReturn().getResponse().getContentAsString()).get("id").asLong();
     }
 
+    /** Id de la única fila de una lista del detalle (falla si hay otra cantidad). */
+    private long idDelUnico(String url) throws Exception {
+        String cuerpo = mvc.perform(get(url)).andExpect(jsonPath("$", hasSize(1))).andReturn().getResponse().getContentAsString();
+        return json.readTree(cuerpo).get(0).get("id").asLong();
+    }
+
     private Map<String, Object> adicion(CatalogoItemEntity tipo, Integer valor, Integer dias, String fecha) {
         Map<String, Object> m = new HashMap<>();
         m.put("tipoAdicionId", tipo.getId());
@@ -92,7 +98,49 @@ class ContratoDetalleTest extends ContratoPruebaBase {
             enviar("POST", url(c, "cdp"), Map.of("numero", "CDP-1290", "valor", 4000000))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.advertencias", empty()));
-            mvc.perform(get(url(c, "cdp"))).andExpect(jsonPath("$[*].numero", contains("CDP-1234", "CDP-1290")));
+            mvc.perform(get(url(c, "cdp"))).andExpect(jsonPath("$[*].numero", contains("CDP-BASE", "CDP-1234", "CDP-1290")));
+        }
+
+        @Test
+        void laSuscripcionExigeElCdpYElInicioElRp() throws Exception {
+            long c = crearContratoId(completo());
+            designarSupervisor(c);
+            Map<String, Object> p = completo();
+            p.put("fechaSuscripcion", fecha(3, 10));
+            enviar("PUT", URL + "/" + c, p)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("Para registrar la suscripción faltan: CDP"));
+
+            enviar("POST", url(c, "cdp"), Map.of("numero", "CDP-1")).andExpect(status().isCreated());
+            enviar("PUT", URL + "/" + c, p).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("SUSCRITO"));
+
+            p.put("fechaInicio", fecha(3, 12));
+            enviar("PUT", URL + "/" + c, p)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(
+                            "La fecha de inicio exige al menos un registro presupuestal (RP) del contrato 6.1-17.13/001: regístrelo antes"));
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-1")).andExpect(status().isCreated());
+            enviar("PUT", URL + "/" + c, p).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("EN_EJECUCION"));
+        }
+
+        @Test
+        void noBorraElUnicoCdpDeUnSuscritoNiElUnicoRpDeUnoEnEjecucion() throws Exception {
+            long c = contratoEnEjecucion();
+            long cdp = idDelUnico(url(c, "cdp"));
+            long rp = idDelUnico(url(c, "rp"));
+            mvc.perform(delete(url(c, "cdp/" + cdp)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("No se puede borrar el CDP CDP-BASE: es el único del contrato "
+                            + "6.1-17.13/001, que ya está suscrito. Registre otro antes de borrarlo"));
+            mvc.perform(delete(url(c, "rp/" + rp)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("No se puede borrar el RP RP-BASE: es el único del contrato "
+                            + "6.1-17.13/001, que ya tiene fecha de inicio. Registre otro antes de borrarlo"));
+
+            // Con otro registrado, sí se puede reemplazar.
+            enviar("POST", url(c, "cdp"), Map.of("numero", "CDP-2")).andExpect(status().isCreated());
+            mvc.perform(delete(url(c, "cdp/" + cdp))).andExpect(status().isNoContent());
+            mvc.perform(get(url(c, "cdp"))).andExpect(jsonPath("$[*].numero", contains("CDP-2")));
         }
 
         @Test
@@ -248,6 +296,7 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         @Test
         void laSuscripcionExigeElSupervisorYElTipoNoCambiaSiNoCuadra() throws Exception {
             long c = crearContratoId(completo());
+            registrarCdpYRp(c);
             Map<String, Object> p = completo();
             p.put("fechaSuscripcion", fecha(3, 10));
             enviar("PUT", URL + "/" + c, p)

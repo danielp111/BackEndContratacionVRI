@@ -83,7 +83,7 @@ Estados: `EN_TRAMITE` → `SUSCRITO` → `EN_EJECUCION` → `TERMINADO` → `LIQ
 
 - El estado se guarda en `contrato.estado`, pero nadie lo escribe: el sistema lo recalcula al guardar a partir de las fechas (`ContratoEntity.recalcularEstado()`). Sin suscripción = EN_TRAMITE; con suscripción = SUSCRITO; con inicio = EN_EJECUCION; con terminación = TERMINADO; con acta final = LIQUIDADO.
 - ANULADO es la única acción explícita (`PATCH /api/contratos/{id}/anular` con motivo, solo ADMIN): solo desde EN_TRAMITE, irreversible, el contrato queda de solo lectura (no admite cambios ni observaciones nuevas) y su número no se reutiliza.
-- Mientras está EN_TRAMITE el contrato se guarda incompleto. Registrar la fecha de suscripción exige: clase, contratista, ordenador, tipo de seguimiento, valor sin IVA, IVA, plazo, rubro, fuente de financiación, tipo de anticipo y dependencia solicitante (el 400 dice cuáles faltan).
+- Mientras está EN_TRAMITE el contrato se guarda incompleto. Registrar la fecha de suscripción exige: clase, contratista, ordenador, tipo de seguimiento, valor sin IVA, IVA, plazo, rubro, fuente de financiación, tipo de anticipo, dependencia solicitante y al menos un CDP (el 400 dice cuáles faltan). Registrar la fecha de inicio exige al menos un RP. No se borra el único CDP de un contrato suscrito ni el único RP de uno con fecha de inicio.
 - El abogado lo lleva desde el número hasta el acta de inicio (`PUT /api/contratos/{id}`); el administrador financiero (ADMIN) registra el cierre (`PATCH /{id}/cierre`: terminación, acta final y certificación de pago). La fecha de terminación la pueden registrar los dos (el abogado, con el `PUT`).
 - Desde la suscripción, el contrato entra al reporte trimestral SIRECI y se reporta cada trimestre mientras esté vivo, incluso en años siguientes.
 
@@ -120,7 +120,7 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 - Clase "30 OTROS" exige describir la otra clase; cualquier otra clase la deja vacía. Se decide con `ClaseContratoEntity.esOtros()` (código 30 en el ámbito CONTRATO), no comparando textos.
 - Anticipo "No pactados" exige valor 0; "Anticipo" o "Pago anticipado" exige valor.
 - Adición en valor exige valor; en tiempo exige días; en valor y tiempo exige ambos.
-- Fecha de terminación exige fecha de inicio; inicio exige suscripción; acta final exige terminación.
+- Fecha de terminación exige fecha de inicio; inicio exige suscripción y al menos un RP; acta final exige terminación. La suscripción exige al menos un CDP.
 - Si el número de pagos es N, los pagos 1 a N son obligatorios: el acta final (liquidación) exige al menos N pagos registrados. Más de N se permite con aviso.
 
 ### Avisos (no bloquean; van en `advertencias`)
@@ -440,7 +440,7 @@ Todas tienen `id BIGINT` PK y `contrato_id BIGINT` FK `contrato`.
 | Tabla | Campos propios | Reglas |
 |---|---|---|
 | `contrato_cdp` | numero_cdp VARCHAR(40), valor DECIMAL(18,2), fecha DATE | Número obligatorio, en mayúsculas y único por contrato. Valor (> 0) y fecha opcionales: los contratos migrados del Excel solo traen el número |
-| `contrato_rp` | numero_rp VARCHAR(40), valor DECIMAL(18,2), fecha DATE | Igual que el CDP. CDP y RP comparten la clase `DocumentoPresupuestalEntity` (`@MappedSuperclass`) |
+| `contrato_rp` | numero_rp VARCHAR(40), valor DECIMAL(18,2), fecha DATE | Igual que el CDP. La suscripción exige al menos un CDP y el inicio al menos un RP; no se borra el único si el contrato ya está suscrito (CDP) o tiene inicio (RP). CDP y RP comparten la clase `DocumentoPresupuestalEntity` (`@MappedSuperclass`) |
 | `contrato_unspsc` | codigo_unspsc VARCHAR(10) | 8 dígitos (se quitan los espacios). Único por contrato |
 | `contrato_seguimiento` | rol VARCHAR(15) (SUPERVISOR, INTERVENTOR), tercero_id BIGINT FK `tercero`, desde DATE, hasta DATE | Debe cuadrar con el tipo de seguimiento; `hasta` nulo = vigente. Supervisor: persona natural; interventor: natural o jurídica. Dos periodos del mismo rol no se cruzan (409): para cambiar de supervisor se cierra el actual (`PATCH /cerrar`) y se agrega el nuevo. Con el contrato suscrito, `desde` no es anterior a la suscripción |
 | `modificacion` | tipo_adicion_id BIGINT FK `catalogo_item` (TIPO_ADICION), valor DECIMAL(18,2), dias INT, fecha DATE, documento VARCHAR(200), observacion VARCHAR(390) | Solo en contratos suscritos; fecha no anterior a la suscripción. VALOR exige valor y no lleva días; TIEMPO exige días y no lleva valor; VALOR_TIEMPO exige los dos; SIN_ADICION no se registra |

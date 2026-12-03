@@ -19,6 +19,10 @@ public interface DocumentoPresupuestalRepositorio<T extends DocumentoPresupuesta
 
     Optional<T> findByIdAndContratoId(Long id, Long contratoId);
 
+    boolean existsByContratoId(Long contratoId);
+
+    long countByContratoId(Long contratoId);
+
     boolean existsByContratoIdAndNumero(Long contratoId, String numero);
 
     boolean existsByContratoIdAndNumeroAndIdNot(Long contratoId, String numero, Long id);
