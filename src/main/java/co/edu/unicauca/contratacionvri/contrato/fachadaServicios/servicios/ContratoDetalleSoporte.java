@@ -63,6 +63,17 @@ public class ContratoDetalleSoporte {
         }
     }
 
+    /**
+     * Último día de la ejecución: la fecha de terminación si ya se registró; si no, la terminación
+     * estimada del resumen (inicio + plazo total − 1). Null si aún no hay inicio o plazo.
+     */
+    public LocalDate finEjecucion(ContratoEntity contrato) {
+        if (contrato.getFechaTerminacion() != null) {
+            return contrato.getFechaTerminacion();
+        }
+        return resumenServicio.resumen(contrato).getFechaTerminacionEstimada();
+    }
+
     public ResumenContratoDTORespuesta resumen(ContratoEntity contrato) {
         return resumenServicio.resumen(contrato);
     }
