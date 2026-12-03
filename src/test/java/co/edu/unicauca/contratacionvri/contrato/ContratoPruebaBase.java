@@ -7,10 +7,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -108,7 +110,16 @@ abstract class ContratoPruebaBase extends PruebaIntegracionBase {
         proyecto = proyectoRepositorio.save(proyecto);
     }
 
+    /** Correo del usuario de cada abogado creado en la prueba, por id del abogado. */
+    private final Map<Long, String> correoDeAbogado = new HashMap<>();
+
     protected AbogadoEntity abogado(String correo, String documento, String nombres, String apellidos) {
+        AbogadoEntity a = guardarAbogado(correo, documento, nombres, apellidos);
+        correoDeAbogado.put(a.getId(), correo);
+        return a;
+    }
+
+    private AbogadoEntity guardarAbogado(String correo, String documento, String nombres, String apellidos) {
         AbogadoEntity a = new AbogadoEntity();
         a.setUsuario(usuario(correo, Rol.ABOGADO));
         a.setTipoIdentificacion(cedula);
@@ -186,6 +197,14 @@ abstract class ContratoPruebaBase extends PruebaIntegracionBase {
             default -> patch(url);
         };
         String texto = cuerpo instanceof String s ? s : json.writeValueAsString(cuerpo);
+        // Crear un contrato es del abogado: si la prueba va como ADMIN, lo crea el abogado responsable
+        // (Laura si el cuerpo no trae uno conocido). Para probar que el ADMIN no crea, usar mvc directo.
+        if ("POST".equals(metodo) && URL.equals(url) && vaComoAdminDePruebas()) {
+            String correo = cuerpo instanceof Map<?, ?> m && m.get("responsableId") instanceof Number id
+                    ? correoDeAbogado.get(id.longValue())
+                    : null;
+            peticion.header(HttpHeaders.AUTHORIZATION, "Bearer " + token(correo != null ? correo : correoDeAbogado.get(laura.getId())));
+        }
         return mvc.perform(peticion.contentType(MediaType.APPLICATION_JSON).content(texto));
     }
 

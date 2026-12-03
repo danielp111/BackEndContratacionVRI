@@ -58,6 +58,12 @@ public class ConfiguracionSeguridad {
                         .requestMatchers(PAGOS).hasRole(ADMIN.name())
                         .requestMatchers("/api/contratos/*/cierre").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                        // El abogado crea el contrato (a su nombre) y obtiene el número; el ADMIN no.
+                        .requestMatchers(HttpMethod.POST, "/api/contratos").hasRole(ABOGADO.name())
+                        // Anular y las observaciones (agregar y resolver) son del ADMIN; el abogado las lee.
+                        .requestMatchers("/api/contratos/*/anular").hasRole(ADMIN.name())
+                        .requestMatchers(HttpMethod.POST, "/api/contratos/*/observaciones").hasRole(ADMIN.name())
+                        .requestMatchers("/api/contratos/*/observaciones/*/resolver").hasRole(ADMIN.name())
                         .requestMatchers("/api/contratos/**").hasAnyRole(ADMIN.name(), ABOGADO.name())
                         // El abogado registra el contratista, la entidad o el proyecto que necesita su
                         // contrato. Solo crear: editarlos e inactivarlos sigue siendo del ADMIN.

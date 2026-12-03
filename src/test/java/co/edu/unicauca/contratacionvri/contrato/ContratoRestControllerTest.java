@@ -145,6 +145,7 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
 
         @Test
         void rechazaCuerpoQueNoEsJson() throws Exception {
+            comoUsuario(laura.getUsuario()); // crear es del abogado
             mvc.perform(post(URL).contentType(MediaType.TEXT_PLAIN).content("contrato"))
                     .andExpect(status().isUnsupportedMediaType());
         }
