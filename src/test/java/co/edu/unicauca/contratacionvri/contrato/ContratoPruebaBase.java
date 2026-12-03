@@ -227,18 +227,20 @@ abstract class ContratoPruebaBase extends PruebaIntegracionBase {
     }
 
     /**
-     * Registra el CDP "CDP-BASE" y el RP "RP-BASE", sin valor (la suscripción exige el CDP y el inicio
-     * el RP). Sin valor no cambian la suma de los CDP ni sus avisos.
+     * Registra el CDP "CDP-BASE" y el RP "RP-BASE", sin valor, y el código UNSPSC 43211500 (la
+     * suscripción exige el CDP y el código UNSPSC; el inicio, el RP). Sin valor no cambian la suma de
+     * los CDP ni sus avisos.
      */
-    protected void registrarCdpYRp(long contratoId) throws Exception {
+    protected void registrarDocumentosBase(long contratoId) throws Exception {
         enviar("POST", URL + "/" + contratoId + "/cdp", Map.of("numero", "CDP-BASE")).andExpect(status().isCreated());
         enviar("POST", URL + "/" + contratoId + "/rp", Map.of("numero", "RP-BASE")).andExpect(status().isCreated());
+        enviar("POST", URL + "/" + contratoId + "/unspsc", Map.of("codigo", "43211500")).andExpect(status().isCreated());
     }
 
     /**
-     * Crea el contrato sin fechas, designa el supervisor, registra el CDP y el RP y luego registra las
-     * fechas con un PUT: es el orden real, porque la suscripción exige el supervisor y el CDP, y el
-     * inicio exige el RP. Devuelve el resultado del PUT.
+     * Crea el contrato sin fechas, designa el supervisor, registra el CDP, el RP y el código UNSPSC y
+     * luego registra las fechas con un PUT: es el orden real, porque la suscripción exige el
+     * supervisor, el CDP y el código UNSPSC, y el inicio exige el RP. Devuelve el resultado del PUT.
      */
     protected ResultActions crearYSuscribir(Map<String, Object> peticion) throws Exception {
         Map<String, Object> sinFechas = new LinkedHashMap<>(peticion);
@@ -247,7 +249,7 @@ abstract class ContratoPruebaBase extends PruebaIntegracionBase {
         sinFechas.remove("fechaTerminacion");
         long id = crearContratoId(sinFechas);
         designarSupervisor(id);
-        registrarCdpYRp(id);
+        registrarDocumentosBase(id);
         return enviar("PUT", URL + "/" + id, peticion);
     }
 

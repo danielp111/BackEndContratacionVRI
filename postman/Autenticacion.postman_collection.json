@@ -3942,6 +3942,34 @@
           }
         },
         {
+          "name": "6.6d Registra su código UNSPSC (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contratoAjenoId}}/unspsc",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"43211500\"\n}"
+            }
+          }
+        },
+        {
           "name": "6.7 Lo suscribe e inicia",
           "event": [
             {

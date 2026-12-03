@@ -182,7 +182,7 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("Para registrar la suscripción faltan: clase de contrato, contratista, "
                             + "ordenador del gasto, tipo de seguimiento, valor sin IVA, IVA, plazo, código de afectación presupuestal, "
-                            + "fuente de financiación, tipo de anticipo, dependencia que solicita, CDP"));
+                            + "fuente de financiación, tipo de anticipo, dependencia que solicita, CDP, código UNSPSC"));
 
             // En trámite sí se guarda incompleto.
             p.remove("fechaSuscripcion");
@@ -344,7 +344,7 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
             Map<String, Object> p = completo();
             long id = crearContratoId(p);
             designarSupervisor(id);
-            registrarCdpYRp(id);
+            registrarDocumentosBase(id);
             p.put("numeroPagos", 1);
             p.put("fechaSuscripcion", fecha(3, 10));
             enviar("PUT", URL + "/" + id, p).andExpect(jsonPath("$.estado").value("SUSCRITO"));

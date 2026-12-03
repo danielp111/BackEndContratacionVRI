@@ -86,6 +86,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     private final IDependenciaServicio dependenciaServicio;
     private final SeguimientoServicio seguimientoServicio;
     private final DocumentoPresupuestalServicio documentoServicio;
+    private final UnspscPolizaServicio unspscServicio;
     private final PagoRepositorio pagoRepositorio;
     private final ResumenContratoServicio resumenServicio;
     private final ContratoDetalleSoporte soporte;
@@ -99,7 +100,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                                 ICatalogoItemServicio catalogoServicio, IRubroServicio rubroServicio,
                                 IProyectoServicio proyectoServicio, IDependenciaServicio dependenciaServicio,
                                 SeguimientoServicio seguimientoServicio, DocumentoPresupuestalServicio documentoServicio,
-                                PagoRepositorio pagoRepositorio,
+                                UnspscPolizaServicio unspscServicio, PagoRepositorio pagoRepositorio,
                                 ResumenContratoServicio resumenServicio, ContratoDetalleSoporte soporte,
                                 ControlAccesoContratos acceso,
                                 @Value("${vri.contrato.anios-atras:1}") int aniosAtras) {
@@ -117,6 +118,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         this.dependenciaServicio = dependenciaServicio;
         this.seguimientoServicio = seguimientoServicio;
         this.documentoServicio = documentoServicio;
+        this.unspscServicio = unspscServicio;
         this.pagoRepositorio = pagoRepositorio;
         this.resumenServicio = resumenServicio;
         this.soporte = soporte;
@@ -395,6 +397,9 @@ public class ContratoServicioImpl implements IContratoServicio {
         faltaSi(faltan, pr.getDependenciaSolicitante(), "dependencia que solicita");
         if (!documentoServicio.tieneAlguno(TipoDocumentoPresupuestal.CDP, c)) {
             faltan.add("CDP");
+        }
+        if (!unspscServicio.tieneUnspsc(c)) {
+            faltan.add("código UNSPSC");
         }
         faltan.addAll(seguimientoServicio.rolesFaltantes(c));
         if (!faltan.isEmpty()) {
