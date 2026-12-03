@@ -17,9 +17,13 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.Doc
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.DocumentoPresupuestalDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaExisteException;
+import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
 import lombok.RequiredArgsConstructor;
 
-/** CDP y RP del contrato. El número es único por contrato; se guarda en mayúsculas. */
+/**
+ * CDP y RP del contrato. El número es único por contrato; se guarda en mayúsculas. La suscripción
+ * exige al menos un CDP y el inicio al menos un RP (los valida {@code ContratoServicioImpl}).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -63,10 +67,28 @@ public class DocumentoPresupuestalServicio {
         return aRespuesta(d, advertencias(tipo, contrato));
     }
 
+    /**
+     * No se borra el último CDP de un contrato suscrito ni el último RP de uno con fecha de inicio:
+     * la suscripción exige el CDP y el inicio exige el RP. Se puede registrar otro y luego borrar este.
+     */
     @Transactional
     public void eliminar(TipoDocumentoPresupuestal tipo, Long contratoId, Long id) {
-        soporte.contratoEditable(contratoId);
-        repositorio(tipo).delete(buscar(tipo, contratoId, id));
+        ContratoEntity contrato = soporte.contratoEditable(contratoId);
+        DocumentoPresupuestalEntity d = buscar(tipo, contratoId, id);
+        boolean exigido = tipo == TipoDocumentoPresupuestal.CDP
+                ? contrato.getFechaSuscripcion() != null : contrato.getFechaInicio() != null;
+        if (exigido && repositorio(tipo).countByContratoId(contratoId) <= 1) {
+            String momento = tipo == TipoDocumentoPresupuestal.CDP ? "ya está suscrito" : "ya tiene fecha de inicio";
+            throw new ReglaNegocioException("No se puede borrar " + tipo.getNombre() + " " + d.getNumero()
+                    + ": es el único del contrato " + contrato.getNumero() + ", que " + momento
+                    + ". Registre otro antes de borrarlo");
+        }
+        repositorio(tipo).delete(d);
+    }
+
+    /** ¿El contrato tiene al menos un CDP (o RP)? Un contrato sin guardar no tiene ninguno. */
+    public boolean tieneAlguno(TipoDocumentoPresupuestal tipo, ContratoEntity contrato) {
+        return contrato.getId() != null && repositorio(tipo).existsByContratoId(contrato.getId());
     }
 
     private static void asignar(DocumentoPresupuestalEntity d, String numero, DocumentoPresupuestalDTOPeticion p) {

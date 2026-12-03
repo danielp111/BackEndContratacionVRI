@@ -810,7 +810,7 @@
           }
         },
         {
-          "name": "1.2 La suscripción exige el supervisor",
+          "name": "1.2 La suscripción exige el CDP y el supervisor",
           "event": [
             {
               "listen": "prerequest",
@@ -841,7 +841,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include(\"Para registrar la suscripción faltan: supervisor\"));"
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include(\"Para registrar la suscripción faltan: CDP, supervisor\"));"
                 ]
               }
             }
@@ -947,6 +947,62 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"rol\": \"SUPERVISOR\",\n  \"terceroId\": {{supervisor1Id}},\n  \"desde\": \"{{anio}}-03-10\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.5b Registrar el CDP (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cdp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-0001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.5c Registrar el RP (el inicio lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/rp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"RP-0001\"\n}"
             }
           }
         },
@@ -1276,7 +1332,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Los dos CDP', () => pm.expect(pm.response.json().map(c => c.numero)).to.eql(['CDP-1234', 'CDP-1290']));"
+                  "pm.test('Los tres CDP', () => pm.expect(pm.response.json().map(c => c.numero)).to.eql(['CDP-0001', 'CDP-1234', 'CDP-1290']));"
                 ]
               }
             }

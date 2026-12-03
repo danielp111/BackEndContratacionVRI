@@ -3886,6 +3886,62 @@
           }
         },
         {
+          "name": "6.6b Registra su CDP (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contratoAjenoId}}/cdp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-A{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6.6c Registra su RP (el inicio lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contratoAjenoId}}/rp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"RP-A{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
           "name": "6.7 Lo suscribe e inicia",
           "event": [
             {
