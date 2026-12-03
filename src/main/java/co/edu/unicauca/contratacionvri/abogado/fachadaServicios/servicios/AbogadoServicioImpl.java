@@ -10,14 +10,17 @@ import org.springframework.transaction.annotation.Transactional;
 import co.edu.unicauca.contratacionvri.abogado.accesoADatos.modelos.AbogadoEntity;
 import co.edu.unicauca.contratacionvri.abogado.accesoADatos.repositorios.AbogadoRepositorio;
 import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.DTOPeticion.AbogadoDTOPeticion;
+import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.DTOPeticion.DatosContactoAbogadoDTOPeticion;
 import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.DTORespuesta.AbogadoDTORespuesta;
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CodigoCatalogo;
 import co.edu.unicauca.contratacionvri.catalogo.fachadaServicios.servicios.ICatalogoItemServicio;
 import co.edu.unicauca.contratacionvri.comun.utilidades.Textos;
 import co.edu.unicauca.contratacionvri.dependencia.fachadaServicios.servicios.IDependenciaServicio;
+import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.AccesoDenegadoException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
+import co.edu.unicauca.contratacionvri.seguridad.UsuarioActual;
 import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol;
 import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.UsuarioEntity;
 import co.edu.unicauca.contratacionvri.usuario.fachadaServicios.servicios.IUsuarioServicio;
@@ -31,15 +34,17 @@ public class AbogadoServicioImpl implements IAbogadoServicio {
     private final ICatalogoItemServicio catalogoServicio;
     private final IDependenciaServicio dependenciaServicio;
     private final ModelMapper modelMapper;
+    private final UsuarioActual usuarioActual;
 
     public AbogadoServicioImpl(AbogadoRepositorio repositorio, IUsuarioServicio usuarioServicio,
                                ICatalogoItemServicio catalogoServicio, IDependenciaServicio dependenciaServicio,
-                               ModelMapper modelMapper) {
+                               ModelMapper modelMapper, UsuarioActual usuarioActual) {
         this.repositorio = repositorio;
         this.usuarioServicio = usuarioServicio;
         this.catalogoServicio = catalogoServicio;
         this.dependenciaServicio = dependenciaServicio;
         this.modelMapper = modelMapper;
+        this.usuarioActual = usuarioActual;
         configurarMapeo();
     }
 
@@ -116,6 +121,24 @@ public class AbogadoServicioImpl implements IAbogadoServicio {
     public AbogadoDTORespuesta cambiarEstado(Long id, boolean activo) {
         AbogadoEntity abogado = buscar(id);
         abogado.setActivo(activo);
+        return aRespuesta(repositorio.save(abogado));
+    }
+
+    @Override
+    @Transactional
+    public AbogadoDTORespuesta actualizarMisDatos(DatosContactoAbogadoDTOPeticion peticion) {
+        // Se busca por el usuario en cada petición (no se confía en un abogadoId guardado en la sesión).
+        Long abogadoId = usuarioActual.id()
+                .flatMap(repositorio::buscarIdPorUsuario)
+                .orElseThrow(() -> new AccesoDenegadoException(
+                        "Su usuario no tiene datos de abogado: pida a un administrador que los registre"));
+        AbogadoEntity abogado = buscar(abogadoId);
+        if (!Boolean.TRUE.equals(abogado.getActivo())) {
+            throw new ReglaNegocioException("Sus datos de abogado están inactivos: no se pueden modificar");
+        }
+        abogado.setCorreoInstitucional(Textos.limpiarCorreo(peticion.getCorreoInstitucional()));
+        abogado.setTelefono(Textos.limpiar(peticion.getTelefono()));
+        abogado.setTarjetaProfesional(Textos.limpiar(peticion.getTarjetaProfesional()));
         return aRespuesta(repositorio.save(abogado));
     }
 
