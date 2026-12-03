@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Contratación VRI - Autenticación y permisos",
-    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle y observaciones; no toca los ajenos, ni pagos, ni cierre; crea terceros y proyectos pero no los edita ni inactiva, y no escribe en los demás maestros); VICERRECTOR de solo lectura; ADMIN que reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados, un vicerrector, dos terceros y un proyecto de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados, los usuarios, el proyecto y los terceros que creó el abogado.",
+    "description": "Inicio de sesión y permisos por rol: token (sin token, otro dominio, vencido, otra audiencia, firma alterada), usuario no registrado o inactivo; ABOGADO limitado a sus contratos (crea, lee y modifica los suyos con su detalle; lee sus observaciones pero no las agrega ni resuelve; no toca los ajenos, ni pagos, cierre ni anulación; crea terceros y proyectos pero no los edita ni inactiva, y no escribe en los demás maestros); VICERRECTOR de solo lectura; ADMIN que no crea contratos, observa, reasigna contratos, registra pagos y no puede quitarse su rol ni inactivarse. Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens de los demás usuarios. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea una serie y un tipo de contrato propios (97.<sufijo>-1: no gasta números de las series reales), dos contratos, un contratista, un supervisor, dos abogados, un vicerrector, dos terceros y un proyecto de prueba. Al final anula el contrato en trámite (el otro queda en ejecución con un pago) e inactiva la serie, el tipo, los abogados, los usuarios, el proyecto y los terceros que creó el abogado.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -145,6 +145,10 @@
     },
     {
       "key": "proyectoAbogadoId",
+      "value": ""
+    },
+    {
+      "key": "observacionId",
       "value": ""
     },
     {
@@ -1313,7 +1317,7 @@
           }
         },
         {
-          "name": "2.7 Contrato del otro abogado (ADMIN)",
+          "name": "2.7 El otro abogado crea su contrato",
           "event": [
             {
               "listen": "test",
@@ -1347,6 +1351,16 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tipoContratoId\": \"{{tipoId}}\",\n  \"anio\": \"{{anio}}\",\n  \"responsableId\": \"{{otroAbogadoId}}\",\n  \"objeto\": \"Contrato ajeno P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenOtro}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -1622,15 +1636,16 @@
           }
         },
         {
-          "name": "3.7 Su observación queda con su autor",
+          "name": "3.7 No agrega observaciones ni a su contrato: 403",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
-                  "pm.test('Autor: el abogado', () => pm.expect(pm.response.json().autorId).to.eql(Number(pm.collectionVariables.get('usuarioAbogadoId'))));"
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
                 ]
               }
             }
@@ -1657,6 +1672,188 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"campo\": \"OBJETO\",\n  \"texto\": \"Revisar el objeto\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.7b El ADMIN observa su contrato y queda como autor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('observacionId', pm.response.json().id);",
+                  "pm.test('Autor: el ADMIN', () => pm.expect(pm.response.json().autorId).to.eql(Number(pm.collectionVariables.get('adminId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/observaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "observaciones"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"campo\": \"OBJETO\",\n  \"texto\": \"Revisar el objeto\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3.7c Lee las observaciones de su contrato",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ve la del ADMIN', () => pm.expect(pm.response.json().length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/observaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "observaciones"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.7d No resuelve observaciones: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/observaciones/{{observacionId}}/resolver",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "observaciones",
+                "{{observacionId}}",
+                "resolver"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"respuesta\": \"Corregido\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.7e No anula su contrato: 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos/{{contratoPropioId}}/anular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos",
+                "{{contratoPropioId}}",
+                "anular"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"No se usó\"\n}"
             },
             "auth": {
               "type": "bearer",
@@ -3633,7 +3830,55 @@
           }
         },
         {
-          "name": "6.9 El vicerrector tampoco registra pagos: 403",
+          "name": "6.9 No crea contratos (los crea el abogado): 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Código GC-0012', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0012'));",
+                  "pm.test('El mensaje lo explica', () => pm.expect(pm.response.json().mensaje).to.include('Su rol no permite'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/contratos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "contratos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoContratoId\": \"{{tipoId}}\",\n  \"anio\": \"{{anio}}\",\n  \"responsableId\": \"{{abogadoId}}\",\n  \"objeto\": \"No debe crearse P{{sufijo}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6.10 El vicerrector tampoco registra pagos: 403",
           "event": [
             {
               "listen": "test",
