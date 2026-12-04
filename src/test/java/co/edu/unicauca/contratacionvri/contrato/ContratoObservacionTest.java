@@ -102,6 +102,46 @@ class ContratoObservacionTest extends ContratoPruebaBase {
     }
 
     @Test
+    void cuentaLasPendientesPorTipoDeContratoYElAbogadoSoloVeLasSuyas() throws Exception {
+        String porTipo = URL + "/observaciones-pendientes/por-tipo";
+        // Sin observaciones: lista vacía.
+        mvc.perform(get(porTipo)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        // Prestación de servicios (Laura): 2 pendientes en el contrato del @BeforeEach, 1 en otro y 1 resuelta.
+        observar("OBJETO", "Uno");
+        observar("VALOR_SIN_IVA", "Dos");
+        long otroOps = crearContratoId(minimo());
+        long resuelta = json.readTree(enviar("POST", URL + "/" + otroOps + "/observaciones", Map.of("campo", "OBJETO", "texto", "Tres"))
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        enviar("POST", URL + "/" + otroOps + "/observaciones", Map.of("campo", "PLAZO_DIAS", "texto", "Cuatro"))
+                .andExpect(status().isCreated());
+        enviar("PATCH", URL + "/" + otroOps + "/observaciones/" + resuelta + "/resolver", Map.of()).andExpect(status().isOk());
+        // Pasantía (Carlos): 1 pendiente.
+        Map<String, Object> m = minimo();
+        m.put("tipoContratoId", pasantia.getId());
+        m.put("responsableId", carlos.getId());
+        long pasantiaId = crearContratoId(m);
+        enviar("POST", URL + "/" + pasantiaId + "/observaciones", Map.of("campo", "OBJETO", "texto", "Cinco"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(get(porTipo)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].tipoContratoId").value(ops.getId()))
+                .andExpect(jsonPath("$[0].tipoContratoNombre").value("Prestación de servicios"))
+                .andExpect(jsonPath("$[0].serieCodigo").value("6.1-17.13"))
+                .andExpect(jsonPath("$[0].pendientes").value(3))
+                .andExpect(jsonPath("$[0].contratos").value(2))
+                .andExpect(jsonPath("$[1].tipoContratoNombre").value("Pasantía"))
+                .andExpect(jsonPath("$[1].pendientes").value(1))
+                .andExpect(jsonPath("$[1].contratos").value(1));
+
+        comoUsuario(carlos.getUsuario());
+        mvc.perform(get(porTipo)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].tipoContratoNombre").value("Pasantía"));
+    }
+
+    @Test
     void cuentaPorCampoEnElOrdenDelFormulario() throws Exception {
         mvc.perform(get(url + "/conteo"))
                 .andExpect(jsonPath("$.total").value(0))

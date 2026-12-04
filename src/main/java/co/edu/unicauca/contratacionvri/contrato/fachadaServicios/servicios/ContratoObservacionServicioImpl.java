@@ -20,6 +20,7 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.Obs
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ConteoObservacionesDTORespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ConteoObservacionesDTORespuesta.ConteoCampo;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ObservacionDTORespuesta;
+import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.PendientesPorTipoDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
 import co.edu.unicauca.contratacionvri.seguridad.UsuarioActual;
@@ -69,6 +70,16 @@ public class ContratoObservacionServicioImpl implements IContratoObservacionServ
         }
         observacion.resolver(Textos.limpiar(respuesta), usuarioActual.referencia(), LocalDateTime.now(ZONA));
         return aRespuesta(repositorio.save(observacion));
+    }
+
+    @Override
+    public List<PendientesPorTipoDTORespuesta> pendientesPorTipo() {
+        // Al abogado, solo sus contratos; ADMIN y VICERRECTOR ven todos (null).
+        Long responsableId = acceso.responsableParaListado(null);
+        return repositorio.contarPendientesPorTipo(responsableId).stream()
+                .map(f -> new PendientesPorTipoDTORespuesta(((Number) f[0]).longValue(), (String) f[1], (String) f[2],
+                        ((Number) f[3]).longValue(), ((Number) f[4]).longValue()))
+                .toList();
     }
 
     @Override
