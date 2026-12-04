@@ -46,4 +46,19 @@ public interface ContratoObservacionRepositorio extends JpaRepository<ContratoOb
     List<Object[]> contarPendientes(@Param("contratoIds") Collection<Long> contratoIds);
 
     long countByContratoIdAndResueltaFalse(Long contratoId);
+
+    /**
+     * Observaciones pendientes por tipo de contrato: filas [tipoContratoId, nombre del tipo, código de
+     * la serie, pendientes, contratos con pendientes]. Solo los tipos que tienen alguna; con
+     * {@code responsableId}, solo los contratos de ese abogado. Orden: más pendientes primero.
+     */
+    @Query("""
+            SELECT t.id, t.nombre, s.codigo, COUNT(o), COUNT(DISTINCT c.id)
+            FROM ContratoObservacionEntity o JOIN o.contrato c JOIN c.tipoContrato t JOIN c.serie s
+            WHERE o.resuelta = false
+              AND (:responsableId IS NULL OR c.responsable.id = :responsableId)
+            GROUP BY t.id, t.nombre, s.codigo
+            ORDER BY COUNT(o) DESC, t.nombre
+            """)
+    List<Object[]> contarPendientesPorTipo(@Param("responsableId") Long responsableId);
 }
