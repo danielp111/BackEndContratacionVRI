@@ -3,6 +3,7 @@ package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
@@ -67,6 +68,8 @@ public final class CalculadoraResumen {
 
         LocalDate estimada = c.getFechaInicio() == null || plazoTotal == null ? null : c.getFechaInicio().plusDays(plazoTotal - 1L);
         r.setFechaTerminacionEstimada(c.getFechaTerminacion() == null ? estimada : null);
+        r.setFechaTerminacionPactadaSugerida(c.getFechaInicio() == null || plazoTotal == null || plazoTotal <= 0 ? null
+                : sumarDiasComerciales(c.getFechaInicio(), plazoTotal));
         LocalDate fin = c.getFechaTerminacion() != null ? c.getFechaTerminacion() : estimada;
         r.setSemestreFinalizacion(fin == null ? null : fin.getYear() + "-" + (fin.getMonthValue() <= 6 ? 1 : 2));
         return r;
@@ -85,6 +88,22 @@ public final class CalculadoraResumen {
         }
         long transcurridos = Math.max(0, Math.min(plazoTotal, ChronoUnit.DAYS.between(c.getFechaInicio(), hoy) + 1));
         return porcentaje(BigDecimal.valueOf(transcurridos), BigDecimal.valueOf(plazoTotal));
+    }
+
+    /**
+     * Último día de un plazo de {@code dias} días que empieza en {@code inicio}, contado en meses
+     * comerciales de 30 días (año de 360): el día 31 cuenta como 30 y, si el resultado cae en un día
+     * que el mes no tiene (30 de febrero), se toma el último día del mes. Ej.: inicio 16/01/2026 y 90 días → 15/04/2026.
+     */
+    public static LocalDate sumarDiasComerciales(LocalDate inicio, int dias) {
+        long base = inicio.getYear() * 360L + (inicio.getMonthValue() - 1) * 30L + (Math.min(inicio.getDayOfMonth(), 30) - 1);
+        long fin = base + dias - 1;
+        int anio = (int) Math.floorDiv(fin, 360L);
+        int resto = (int) Math.floorMod(fin, 360L);
+        int mes = resto / 30 + 1;
+        int dia = resto % 30 + 1;
+        YearMonth anioMes = YearMonth.of(anio, mes);
+        return anioMes.atDay(Math.min(dia, anioMes.lengthOfMonth()));
     }
 
     private static String tipoAdicion(Totales t) {

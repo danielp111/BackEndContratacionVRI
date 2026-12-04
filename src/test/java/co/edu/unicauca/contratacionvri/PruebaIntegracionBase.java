@@ -45,6 +45,8 @@ import co.edu.unicauca.contratacionvri.dependencia.accesoADatos.modelos.Dependen
 import co.edu.unicauca.contratacionvri.dependencia.accesoADatos.repositorios.DependenciaRepositorio;
 import co.edu.unicauca.contratacionvri.proyecto.accesoADatos.repositorios.ProyectoRepositorio;
 import co.edu.unicauca.contratacionvri.ordenador.accesoADatos.repositorios.OrdenadorGastoRepositorio;
+import co.edu.unicauca.contratacionvri.reportesireci.accesoADatos.repositorios.ContratoSireciRepositorio;
+import co.edu.unicauca.contratacionvri.reportesireci.accesoADatos.repositorios.ReporteSireciContratoRepositorio;
 import co.edu.unicauca.contratacionvri.rubro.accesoADatos.modelos.RubroEntity;
 import co.edu.unicauca.contratacionvri.seguridad.ConfiguracionTokens;
 import co.edu.unicauca.contratacionvri.rubro.accesoADatos.repositorios.RubroRepositorio;
@@ -129,6 +131,12 @@ public abstract class PruebaIntegracionBase {
     private PolizaRepositorio polizaRepositorio;
 
     @Autowired
+    protected ReporteSireciContratoRepositorio reporteSireciRepositorio;
+
+    @Autowired
+    protected ContratoSireciRepositorio contratoSireciRepositorio;
+
+    @Autowired
     protected AbogadoRepositorio abogadoRepositorio;
 
     @Autowired
@@ -175,6 +183,8 @@ public abstract class PruebaIntegracionBase {
         // Primero las tablas que referencian a las demás: los contratos (su presupuesto se borra en
         // cascada) apuntan a casi todos los maestros; consecutivo y tipo_contrato apuntan a la serie,
         // proyecto a persona_natural (director) y las personas jurídicas a las naturales (representante).
+        reporteSireciRepositorio.deleteAll();
+        contratoSireciRepositorio.deleteAll();
         observacionRepositorio.deleteAll();
         pagoRepositorio.deleteAll();
         modificacionRepositorio.deleteAll();

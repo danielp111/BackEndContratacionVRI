@@ -104,6 +104,13 @@ public class CatalogoItemServicioImpl implements ICatalogoItemServicio {
         return item;
     }
 
+    @Override
+    public CatalogoItemEntity obtenerPorCodigo(String codigoCatalogo, String codigoItem) {
+        return repositorio.findByCatalogoCodigoAndCodigo(codigoCatalogo, codigoItem).orElseThrow(() ->
+                new ReglaNegocioException("El catálogo " + codigoCatalogo + " no tiene el ítem " + codigoItem
+                        + ": revise la carga inicial de catálogos"));
+    }
+
     /** 404 si el ítem no existe o no pertenece al catálogo de la URL. */
     private CatalogoItemEntity buscar(CatalogoEntity catalogo, Long id) {
         return repositorio.findByIdAndCatalogoId(id, catalogo.getId()).orElseThrow(() ->

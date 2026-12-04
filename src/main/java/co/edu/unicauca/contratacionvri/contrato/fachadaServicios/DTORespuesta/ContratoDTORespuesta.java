@@ -61,6 +61,7 @@ public class ContratoDTORespuesta {
 
     private LocalDate fechaSuscripcion;
     private LocalDate fechaInicio;
+    private LocalDate fechaTerminacionPactada;
     private LocalDate fechaTerminacion;
     private LocalDate fechaActaFinal;
 

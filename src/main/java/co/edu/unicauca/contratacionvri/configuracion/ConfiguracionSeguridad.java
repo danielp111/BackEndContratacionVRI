@@ -2,6 +2,7 @@ package co.edu.unicauca.contratacionvri.configuracion;
 
 import static co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol.ABOGADO;
 import static co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol.ADMIN;
+import static co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol.VICERRECTOR;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,6 +26,8 @@ import co.edu.unicauca.contratacionvri.seguridad.ManejadorErroresSeguridad;
  * ADMIN                        todo: usuarios, maestros, catálogos y contratos (pagos y cierre incluidos)
  * ABOGADO (y ADMIN)            escribir en /api/contratos/** salvo pagos, cierre, anular y observaciones
  * ABOGADO                      crear contratos (POST /api/contratos) y sus datos de contacto (PUT /api/abogados/yo)
+ * ADMIN                        generar el reporte SIRECI (POST /api/reportes-sireci/{anio}/{mes})
+ * ADMIN y VICERRECTOR          consultar y descargar el reporte SIRECI (un abogado no: trae todos los contratos)
  * VICERRECTOR                  solo lectura
  * </pre>
  */
@@ -58,6 +61,9 @@ public class ConfiguracionSeguridad {
                         .requestMatchers(HttpMethod.GET, PAGOS).authenticated()
                         .requestMatchers(PAGOS).hasRole(ADMIN.name())
                         .requestMatchers("/api/contratos/*/cierre").hasRole(ADMIN.name())
+                        // Reporte SIRECI: lo genera el ADMIN; lo consultan el ADMIN y el Vicerrector (trae todos los contratos).
+                        .requestMatchers(HttpMethod.GET, "/api/reportes-sireci/**").hasAnyRole(ADMIN.name(), VICERRECTOR.name())
+                        .requestMatchers("/api/reportes-sireci/**").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         // El abogado crea el contrato (a su nombre) y obtiene el número; el ADMIN no.
                         .requestMatchers(HttpMethod.POST, "/api/contratos").hasRole(ABOGADO.name())

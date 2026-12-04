@@ -55,6 +55,11 @@ public class ResumenContratoDTORespuesta {
 
     /** Inicio + plazo total − 1, mientras no haya fecha de terminación. */
     private LocalDate fechaTerminacionEstimada;
+    /**
+     * Sugerencia para la fecha de terminación pactada: inicio + plazo total contado en meses comerciales
+     * de 30 días (así la calcula la VRI en la mayoría de contratos). El dato oficial es el que guarda el abogado.
+     */
+    private LocalDate fechaTerminacionPactadaSugerida;
     /** "2026-1" o "2026-2": de la fecha de terminación o, si no hay, de la estimada. */
     private String semestreFinalizacion;
 }

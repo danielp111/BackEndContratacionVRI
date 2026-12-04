@@ -36,4 +36,10 @@ public interface ICatalogoItemServicio {
      * luego se inactive.
      */
     CatalogoItemEntity validarItem(Long itemId, String codigoCatalogo);
+
+    /**
+     * Ítem que el programa usa por su código mnemónico (p. ej. NATURALEZA/JURIDICA para el reporte
+     * SIRECI), activo o no. 400 si el catálogo no lo tiene: falta en la carga inicial.
+     */
+    CatalogoItemEntity obtenerPorCodigo(String codigoCatalogo, String codigoItem);
 }

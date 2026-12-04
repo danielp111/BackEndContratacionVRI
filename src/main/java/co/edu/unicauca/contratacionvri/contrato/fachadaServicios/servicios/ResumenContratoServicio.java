@@ -38,6 +38,14 @@ public class ResumenContratoServicio {
     }
 
     public Map<Long, ResumenContratoDTORespuesta> resumenes(Collection<ContratoEntity> contratos) {
+        return resumenes(contratos, hoy());
+    }
+
+    /**
+     * Resúmenes calculados a una fecha (el avance programado depende de ella): el reporte SIRECI los
+     * calcula a la fecha de corte del periodo.
+     */
+    public Map<Long, ResumenContratoDTORespuesta> resumenes(Collection<ContratoEntity> contratos, LocalDate fecha) {
         Map<Long, ResumenContratoDTORespuesta> resultado = new HashMap<>();
         if (contratos.isEmpty()) {
             return resultado;
@@ -45,7 +53,6 @@ public class ResumenContratoServicio {
         List<Long> ids = contratos.stream().map(ContratoEntity::getId).toList();
         Map<Long, Object[]> modificaciones = porContrato(modificacionRepositorio.totales(ids));
         Map<Long, Object[]> pagos = porContrato(pagoRepositorio.totales(ids));
-        LocalDate hoy = hoy();
         for (ContratoEntity c : contratos) {
             Object[] m = modificaciones.get(c.getId());
             Object[] p = pagos.get(c.getId());
@@ -54,7 +61,7 @@ public class ResumenContratoServicio {
                     m == null || m[2] == null ? 0 : ((Number) m[2]).intValue(),
                     p == null || p[1] == null ? BigDecimal.ZERO : (BigDecimal) p[1],
                     p == null ? 0 : ((Number) p[2]).longValue());
-            resultado.put(c.getId(), CalculadoraResumen.calcular(c, t, hoy));
+            resultado.put(c.getId(), CalculadoraResumen.calcular(c, t, fecha));
         }
         return resultado;
     }

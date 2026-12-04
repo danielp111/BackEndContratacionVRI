@@ -154,6 +154,11 @@ public class ContratoServicioImpl implements IContratoServicio {
     }
 
     @Override
+    public ContratoEntity obtenerContratoAccesible(Long id) {
+        return buscarPorId(id);
+    }
+
+    @Override
     public ResumenContratoDTORespuesta consultarResumen(Long id) {
         return resumenServicio.resumen(buscarPorId(id));
     }
@@ -268,6 +273,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         c.setNumeroPagos(p.getNumeroPagos());
         c.setFechaSuscripcion(p.getFechaSuscripcion());
         c.setFechaInicio(p.getFechaInicio());
+        c.setFechaTerminacionPactada(p.getFechaTerminacionPactada());
         c.setFechaTerminacion(p.getFechaTerminacion());
         validarFechas(c);
 
@@ -360,6 +366,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                     + ") debe estar dentro del año del contrato (" + c.getAnio() + ")");
         }
         encadenar(c.getFechaInicio(), "inicio", suscripcion, "suscripción");
+        encadenar(c.getFechaTerminacionPactada(), "terminación pactada", c.getFechaInicio(), "inicio");
         encadenar(c.getFechaTerminacion(), "terminación", c.getFechaInicio(), "inicio");
         encadenar(c.getFechaActaFinal(), "acta final", c.getFechaTerminacion(), "terminación");
     }
@@ -600,6 +607,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         r.setNumeroPagos(c.getNumeroPagos());
         r.setFechaSuscripcion(c.getFechaSuscripcion());
         r.setFechaInicio(c.getFechaInicio());
+        r.setFechaTerminacionPactada(c.getFechaTerminacionPactada());
         r.setFechaTerminacion(c.getFechaTerminacion());
         r.setFechaActaFinal(c.getFechaActaFinal());
         r.setMotivoAnulacion(c.getMotivoAnulacion());

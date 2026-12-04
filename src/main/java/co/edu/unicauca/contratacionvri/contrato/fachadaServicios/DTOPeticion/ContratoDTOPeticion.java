@@ -67,6 +67,9 @@ public class ContratoDTOPeticion {
 
     private LocalDate fechaInicio;
 
+    /** Fecha de terminación pactada (la del SIRECI). Exige la fecha de inicio y no es anterior a ella. */
+    private LocalDate fechaTerminacionPactada;
+
     /** La pueden registrar el abogado (aquí) o el financiero (cierre). */
     private LocalDate fechaTerminacion;
 

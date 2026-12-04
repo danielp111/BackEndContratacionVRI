@@ -85,7 +85,7 @@ Estados: `EN_TRAMITE` → `SUSCRITO` → `EN_EJECUCION` → `TERMINADO` → `LIQ
 - ANULADO es la única acción explícita (`PATCH /api/contratos/{id}/anular` con motivo, solo ADMIN): solo desde EN_TRAMITE, irreversible, el contrato queda de solo lectura (no admite cambios ni observaciones nuevas) y su número no se reutiliza.
 - Mientras está EN_TRAMITE el contrato se guarda incompleto. Registrar la fecha de suscripción exige: clase, contratista, ordenador, tipo de seguimiento, valor sin IVA, IVA, plazo, rubro, fuente de financiación, tipo de anticipo, dependencia solicitante, al menos un CDP y al menos un código UNSPSC (el 400 dice cuáles faltan). Registrar la fecha de inicio exige al menos un RP. No se borra el único CDP ni el único código UNSPSC de un contrato suscrito, ni el único RP de uno con fecha de inicio.
 - El abogado lo lleva desde el número hasta el acta de inicio (`PUT /api/contratos/{id}`); el administrador financiero (ADMIN) registra el cierre (`PATCH /{id}/cierre`: terminación, acta final y certificación de pago). La fecha de terminación la pueden registrar los dos (el abogado, con el `PUT`).
-- Desde la suscripción, el contrato entra al reporte trimestral SIRECI y se reporta cada trimestre mientras esté vivo, incluso en años siguientes.
+- Desde la suscripción, el contrato entra al reporte SIRECI y se reporta cada periodo mientras esté vivo, incluso en años siguientes. El reporte F5.2 se genera por mes (ver `reporte_sireci_contrato`).
 
 ## Reglas de negocio
 
@@ -336,7 +336,7 @@ Naturaleza para el SIRECI (catálogo `NATURALEZA`): sale del tercero, sin guarda
 
 ### 3. Contrato
 
-El dominio de contratos se construye por fases: **1** `contrato`, `contrato_presupuesto` y `contrato_observacion` (hecha); **2** detalle (CDP, RP, UNSPSC, seguimiento, modificaciones, pagos, pólizas) y los campos calculados (hecha); **3** `contrato_sireci`, `publicacion_secop` y `documento_expediente`; **4** reporte SIRECI.
+El dominio de contratos se construye por fases: **1** `contrato`, `contrato_presupuesto` y `contrato_observacion` (hecha); **2** detalle (CDP, RP, UNSPSC, seguimiento, modificaciones, pagos, pólizas) y los campos calculados (hecha); **3** `contrato_sireci` (solo los campos del F5.2, hecha), `publicacion_secop` y `documento_expediente`; **4** reporte SIRECI F5.2 (hecho, dominio `reportesireci`).
 
 **`contrato`**: centro del modelo (dominio `contrato`).
 
@@ -361,7 +361,8 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 | numero_pagos | INT | 0 a 999. El acta final exige al menos N pagos registrados |
 | fecha_suscripcion | DATE | Dentro del año del contrato. Exige el contrato completo |
 | fecha_inicio | DATE | Exige fecha de suscripción y no es anterior a ella |
-| fecha_terminacion | DATE | Exige fecha de inicio y no es anterior a ella |
+| fecha_terminacion_pactada | DATE | La que pactan el acta de inicio y las prórrogas; la escribe el abogado. Exige fecha de inicio y no es anterior a ella. Es la que reporta el SIRECI (columna AO). El resumen sugiere `fechaTerminacionPactadaSugerida` = inicio + plazo total en meses comerciales de 30 días (coincide con 117 de 145 contratos del F5.2 de la VRI; el dato oficial es el guardado) |
+| fecha_terminacion | DATE | La real. Exige fecha de inicio y no es anterior a ella |
 | fecha_acta_final | DATE | Exige fecha de terminación y no es anterior a ella |
 | motivo_anulacion | VARCHAR(390) | Solo en ANULADO |
 | fecha_anulacion | DATE | Solo en ANULADO |
@@ -412,26 +413,15 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 - Un contrato anulado no admite observaciones nuevas; las suyas se pueden leer y resolver.
 - "Con observaciones" en los filtros significa **con observaciones pendientes**.
 
-**`contrato_sireci`**: 1:1 con contrato, campos que solo pide el SIRECI.
+**`contrato_sireci`**: 1:1 con contrato, campos que solo pide el SIRECI (dominio `reportesireci`). Se crea la primera vez que se guardan (`GET/PUT /api/contratos/{id}/sireci`; ADMIN y el abogado responsable; un contrato anulado no se modifica).
 
 | Campo | Tipo | Llave / regla |
 |---|---|---|
 | contrato_id | BIGINT | PK y FK `contrato` |
-| regimen | VARCHAR(40) | Valores por confirmar |
-| multiples_contratistas | BOOLEAN | |
-| genera_derivada | BOOLEAN | |
-| numero_derivado | VARCHAR(30) | Obligatorio si genera derivada |
-| contratista_derivado_id | BIGINT | FK `tercero` |
-| requiere_poliza | BOOLEAN | |
-| vigencia_poliza | DATE | |
-| tipo_gasto | VARCHAR(40) | |
-| origen_presupuesto | VARCHAR(40) | |
-| origen_recursos | VARCHAR(40) | |
-| valor_recursos_propios | DECIMAL(18,2) | |
-| valor_otros_recursos | DECIMAL(18,2) | |
-| moneda | CHAR(3) | Por defecto COP |
-| observaciones | VARCHAR(390) | |
-| aclaraciones | VARCHAR(390) | |
+| observaciones_sireci | VARCHAR(390) | Columna AU del F5.2. Distintas de `contrato_observacion`, que son notas internas por campo |
+| veces_reportado_previas | INT | Veces que el contrato se reportó antes de existir el sistema (contratos migrados). 0 por defecto |
+
+Previstos y aún sin construir, hasta que la VRI confirme sus valores: regimen, multiples_contratistas, genera_derivada, numero_derivado, contratista_derivado_id, requiere_poliza, vigencia_poliza, tipo_gasto, origen_presupuesto, origen_recursos, valor_recursos_propios, valor_otros_recursos, moneda (COP) y aclaraciones.
 
 ### 4. Detalle del contrato (1 contrato : N filas)
 
@@ -477,24 +467,23 @@ Todas tienen `id BIGINT` PK y `contrato_id BIGINT` FK `contrato`.
 | fecha_publicacion | DATE | |
 | url | VARCHAR(500) | Enlace al proceso en SECOP II |
 
-**`reporte_sireci`**
+**`reporte_sireci_contrato`**: un contrato reportado en un periodo (año y mes) del formulario 424 F5.2 "Gestión contractual", con la fila tal como se generó (dominio `reportesireci`). No hay tabla `reporte_sireci`: el periodo es (anio, mes). El reporte es mensual: la columna F del formulario de la VRI cuenta meses.
 
 | Campo | Tipo | Llave / regla |
 |---|---|---|
 | id | BIGINT | PK |
-| anio | SMALLINT | Único junto con trimestre |
-| trimestre | TINYINT | 1 a 4 |
-| fecha_corte | DATE | |
-| estado | VARCHAR(15) | BORRADOR, GENERADO, ENVIADO |
+| contrato_id | BIGINT | FK `contrato`. Único junto con anio y mes (`uk_reporte_sireci_contrato_periodo`) |
+| anio | SMALLINT | |
+| mes | TINYINT | 1 a 12 |
+| fecha_corte | DATE | Último día del mes: los avances programados se calculan a esta fecha |
+| fecha_generacion | DATETIME | |
+| posicion | INT | Orden de la fila en el reporte (año, serie y consecutivo del contrato) |
+| numero_reportado … observaciones | | Las 47 columnas A a AU (`FilaF52`, embebida; contratista, interventor y supervisor con `IdentificacionSireci`): textos con código del SIRECI, documentos, DV, valores, fechas y avances. Se guardan para que el Excel de un periodo salga siempre igual a lo generado |
 
-**`reporte_sireci_contrato`**
-
-| Campo | Tipo | Llave / regla |
-|---|---|---|
-| reporte_id | BIGINT | PK compuesta, FK `reporte_sireci` |
-| contrato_id | BIGINT | PK compuesta, FK `contrato` |
-| numero_reportado | VARCHAR(40) | Con prefijo `AN25-`… si el contrato es de otro año |
-| veces_reportado | INT | |
+- **Qué contratos entran**: suscritos hasta la fecha de corte, no anulados y sin acta final antes del primer día del mes (el liquidado en el mes se reporta ese mes por última vez).
+- **Columnas calculadas al generar**: A con prefijo `AN25-` si el contrato es de un año anterior al del reporte; F = `veces_reportado_previas` + periodos anteriores generados + 1, en letras ("1 PRIMER VEZ", "45 CUARENTA Y CINCO VECES", `comun/utilidades/NumeroEnLetras`); K "1 SI"/"2 NO"; M, R, Y y AE: DV DIAN también para cédula y RUT (no se guarda en el tercero), escrito "2 DV 1" (código = DV + 1); N desde la naturaleza del tercero (catálogo NATURALEZA); V a AG: interventor y supervisor vigentes al corte (o el último antes), y si no hay, "5 NO SE TIENE ESTE TIPO DE SEGUIMIENTO EN EL CONTRATO"; AK desde las modificaciones (catálogo TIPO_ADICION); AO = `fecha_terminacion_pactada` o, si falta, la sugerida con un aviso en `advertencias`; AQ a AT a la fecha de corte.
+- **Regenerar**: volver a generar un periodo reemplaza sus filas. Solo se puede generar el último periodo o uno nuevo (400 si ya hay uno posterior, porque cambiaría la columna F de los siguientes) y nunca un mes futuro.
+- **Excel**: JasperReports 7 (`jasperreports` + `jasperreports-jdt`, que compila las expresiones sin `javac`, porque la imagen de Docker es un JRE). Plantilla `src/main/resources/reportes/sireci-f52.jrxml` (formato de Jaspersoft Studio 7): fila 1 vacía combinada, fila 2 códigos de columna (4, 8, 9… 180), fila 3 encabezados, datos desde la fila 4, igual que el formulario. `GeneradorExcelSireci` la compila al primer uso y la llena con las `FilaF52` guardadas; las opciones del Excel (nombre de la hoja, tipos de celda, documentos de solo dígitos como número, fila inmovilizada, `keep.full.text` para no recortar textos) son propiedades de la plantilla.
 
 **`auditoria`**
 
@@ -521,14 +510,15 @@ La carga inicial desde el Excel debe limpiar: CDP, RP y UNSPSC con varios valore
 - Si los convenios usan el mismo sistema y flujo.
 - Si el sistema asigna el número automáticamente.
 - Cómo distinguir avance programado del real (hoy usan la misma fórmula).
-- Confirmar que el SIRECI es trimestral (el diccionario dice mensual).
+- Confirmar que el SIRECI F5.2 es mensual (el diccionario dice mensual y la columna F del formulario cuenta meses; el sistema lo genera por mes).
+- Formato del número de contratos de años anteriores en la columna A: el sistema usa el prefijo `AN25-`, pero el formulario de la VRI trae los de 2024 sin prefijo y los de 2022 con sufijo ("6.1-31.5/412-2022").
 - Nombre completo de los rubros 9011141 y 9011044001: en el Excel ambos dicen "Servicios prestados a Empresas y", que parece truncado.
 - Dependencias que podrían ser la misma (se cargaron todas activas): "Facultad de Ciencias Agrarias" y "Facultad de Ciencias Agropecuarias"; "de Admisiones" y "Admisiones y Registro"; "de Salud Ocupacional" y "de Seguridad y Salud en el Trabajo"; "de Gestión del Talento Humano" y "Recursos Humanos - Pensiones". Si alguno es un nombre anterior, conviene inactivarlo (sirve para migrar contratos viejos sin ofrecerse en selectores).
 - Ordenadores del gasto: fechas reales de cada periodo (el Excel no las trae; los 2 de 2026 se cargaron desde 2026-01-01 por confirmar, y los otros 7 sin periodo); si el Vicerrector de Investigaciones firma por delegación del Rector y con qué resolución; de qué vicerrectoría eran encargados los dos "Vicerrector (E)" (Alejandro Toledo Tovar y Juan Carlos Casas Zapata); y quién firmó el contrato 6.1-17.13/093, que en el consolidado no tiene ordenador.
 
 ## Estructura del código
 
-Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `usuario`, `catalogo` (tablas `catalogo` y `catalogo_item`), `dependencia`, `tercero`, `proyecto`, `tipocontrato` (series documentales, tipos de contrato y consecutivos), `clasecontrato` (clases SIRECI), `rubro` (rubros presupuestales), `ordenador` (ordenadores del gasto) y `contrato` (contrato, presupuesto y observaciones). Además, `seguridad` (inicio de sesión y usuario autenticado; ver "Autenticación y autorización"). Cada dominio tiene tres capas:
+Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `usuario`, `catalogo` (tablas `catalogo` y `catalogo_item`), `dependencia`, `tercero`, `proyecto`, `tipocontrato` (series documentales, tipos de contrato y consecutivos), `clasecontrato` (clases SIRECI), `rubro` (rubros presupuestales), `ordenador` (ordenadores del gasto) `contrato` (contrato, presupuesto y observaciones) y `reportesireci` (`contrato_sireci`, `reporte_sireci_contrato` y el Excel del F5.2). Además, `seguridad` (inicio de sesión y usuario autenticado; ver "Autenticación y autorización"). Cada dominio tiene tres capas:
 
 ```
 <dominio>/
@@ -558,6 +548,7 @@ Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `
 - Contratos: `POST /api/contratos`, `GET/PUT /api/contratos/{id}`, `PATCH /{id}/cierre`, `PATCH /{id}/anular` con `{"motivo": ...}`, `GET /api/contratos?numero=&anio=&estado=&tipoContratoId=&claseContratoId=&responsableId=&contratista=&texto=&pagina=&tamanio=` (`numero` completo, solo el consecutivo o solo la serie; `contratista` = prefijo del documento o parte del nombre; `texto` = parte del objeto; orden: año y consecutivo descendentes) y `GET /api/abogados/{abogadoId}/contratos?inicioDesde=&inicioHasta=&terminacionDesde=&terminacionHasta=&conObservaciones=&estado=&anio=&pagina=&tamanio=` (vive en el dominio contrato; 404 si el abogado no existe; un rango invertido da 400). Las filas traen `observacionesPendientes`.
 - Detalle del contrato (`ContratoDetalleRestController`, bajo `/api/contratos/{id}`): `/cdp` y `/rp` (GET, POST, PUT y DELETE `/{filaId}`), `/unspsc` (GET, POST, DELETE), `/polizas` (GET, POST, PUT, DELETE), `/seguimientos` (GET, POST, PUT `/{filaId}`, PATCH `/{filaId}/cerrar` con `{"hasta"}`), `/modificaciones` (GET, POST, PUT, DELETE), `/pagos` (GET, POST sin número, PUT y DELETE solo del último) y `GET /resumen` (solo los calculados). `GET /api/contratos/{id}` trae el bloque `resumen`; las filas de los listados traen `valorFinal`, `saldo`, `avanceFisicoReal` y `avancePresupuestalReal`. Borrar responde 204.
 - Observaciones: `GET /api/contratos/campos`, `POST /api/contratos/{id}/observaciones` con `{"campo", "texto"}`, `GET /api/contratos/{id}/observaciones?campo=&resuelta=` (la más reciente primero), `PATCH /{id}/observaciones/{obsId}/resolver` con `{"respuesta"}` opcional y `GET /{id}/observaciones/conteo` (`total`, `pendientes` y `porCampo` en el orden del formulario).
+- Reporte SIRECI F5.2: `POST /api/reportes-sireci/{anio}/{mes}` genera (o regenera el último) y responde el periodo con `contratos` y `advertencias`; `GET /api/reportes-sireci` (periodos generados, el más reciente primero); `GET /api/reportes-sireci/{anio}/{mes}` (el periodo con sus `filas`); `GET /api/reportes-sireci/{anio}/{mes}/excel` (descarga `SIRECI-F5.2-AAAA-MM.xlsx`). Un periodo sin generar (o sin contratos) da 404. Generar: solo ADMIN; consultar y descargar: ADMIN y VICERRECTOR (un abogado no, porque trae todos los contratos). `GET/PUT /api/contratos/{id}/sireci` con `{"observacionesSireci", "vecesReportadoPrevias"}`.
 - Ordenadores del gasto: `GET /api/ordenadores-gasto?vigenteEn=AAAA-MM-DD&texto=&activo=` (`vigenteEn` para los selectores del contrato: periodos activos que cubren esa fecha; `texto` = nombre, cédula o cargo), `GET/PUT /api/ordenadores-gasto/{id}`, `POST /api/ordenadores-gasto`, `PATCH /{id}/cerrar` con `{"fechaHasta": ...}` y `PATCH /{id}/estado`.
 - Catálogos: `GET /api/catalogos?activo=`, `GET/PUT /api/catalogos/{codigo}` (un código distinto en el cuerpo da 400), `POST /api/catalogos` y `PATCH /{codigo}/estado`. Ítems: `GET /api/catalogos/{codigo}/items?activo=true` (selectores), `GET/PUT /api/catalogos/{codigo}/items/{id}` (un ítem de otro catálogo da 404; un código distinto en el cuerpo da 400), `POST /api/catalogos/{codigo}/items` y `PATCH /{id}/estado`. Ya no existe `/api/catalogo-items`.
 - Errores HTTP: 400 (validación o regla de negocio), 401 (sin token o token inválido), 403 (sin permiso), 404 (no existe), 409 (duplicado), 415 (cuerpo que no es `application/json`).

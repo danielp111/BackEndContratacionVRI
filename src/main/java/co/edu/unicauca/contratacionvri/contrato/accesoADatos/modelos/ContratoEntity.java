@@ -136,6 +136,14 @@ public class ContratoEntity extends EntidadAuditable {
     @Column(name = "fecha_terminacion")
     private LocalDate fechaTerminacion;
 
+    /**
+     * Fecha en que termina el contrato según lo pactado (acta de inicio y prórrogas); la escribe el
+     * abogado. Es la que pide el SIRECI (columna AO del F5.2), distinta de la fecha real de
+     * terminación. El resumen sugiere un valor contado en meses comerciales de 30 días.
+     */
+    @Column(name = "fecha_terminacion_pactada")
+    private LocalDate fechaTerminacionPactada;
+
     @Column(name = "fecha_acta_final")
     private LocalDate fechaActaFinal;
 
