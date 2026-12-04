@@ -36,10 +36,14 @@ import co.edu.unicauca.contratacionvri.tercero.accesoADatos.modelos.TerceroEntit
  *       cédulas). Se calcula al generar y no se guarda en el tercero.</li>
  *   <li>V a AG: el interventor y el supervisor vigentes a la fecha de corte (o el último antes de ella);
  *       si no hay, "5 NO SE TIENE ESTE TIPO DE SEGUIMIENTO EN EL CONTRATO".</li>
+ *   <li>AK a AM: solo las adiciones con fecha hasta el corte.</li>
+ *   <li>AN y AP: el inicio y la liquidación solo si ocurrieron hasta el corte; si son posteriores, vacíos.</li>
  *   <li>AO: fecha de terminación pactada; si el abogado no la ha registrado, la sugerida (meses de 30
- *       días) y un aviso.</li>
- *   <li>AQ a AT: avances calculados a la fecha de corte.</li>
+ *       días) y un aviso. Es una fecha planeada: se reporta aunque sea posterior al corte.</li>
+ *   <li>AQ a AT: avances a la fecha de corte, con los pagos hasta el corte.</li>
  * </ul>
+ * El resumen que recibe debe estar calculado al corte ({@code ResumenContratoServicio.resumenesAlCorte}),
+ * para que el reporte de un mes salga igual sin importar el día en que se genere.
  */
 public final class CalculadoraFilaSireci {
 
@@ -125,14 +129,14 @@ public final class CalculadoraFilaSireci {
         f.setAdicionesValor(cero(r.getAdicionesValor()));
         f.setAdicionesDias(r.getAdicionesDias() == null ? 0 : r.getAdicionesDias());
 
-        f.setFechaInicio(c.getFechaInicio());
+        f.setFechaInicio(hastaElCorte(c.getFechaInicio()));
         f.setFechaTerminacion(c.getFechaTerminacionPactada());
         if (c.getFechaTerminacionPactada() == null && r.getFechaTerminacionPactadaSugerida() != null) {
             f.setFechaTerminacion(r.getFechaTerminacionPactadaSugerida());
             avisos.add("El contrato " + c.getNumero() + " no tiene fecha de terminación pactada: se reportó la sugerida ("
                     + r.getFechaTerminacionPactadaSugerida().format(FECHA) + "), contada con meses de 30 días");
         }
-        f.setFechaLiquidacion(c.getFechaActaFinal());
+        f.setFechaLiquidacion(hastaElCorte(c.getFechaActaFinal()));
 
         f.setAvanceFisicoProgramado(r.getAvanceFisicoProgramado());
         f.setAvanceFisicoReal(r.getAvanceFisicoReal());
@@ -196,6 +200,11 @@ public final class CalculadoraFilaSireci {
             elegido = delRol.stream().max(porInicio);
         }
         return elegido.map(s -> identificacion(s.getTercero())).orElseGet(IdentificacionSireci::sinSeguimiento);
+    }
+
+    /** La fecha de un hecho si ocurrió hasta el corte; si es posterior, aún no había pasado: nula. */
+    private LocalDate hastaElCorte(LocalDate fecha) {
+        return fecha == null || fecha.isAfter(corte) ? null : fecha;
     }
 
     private static String dv(String numero) {

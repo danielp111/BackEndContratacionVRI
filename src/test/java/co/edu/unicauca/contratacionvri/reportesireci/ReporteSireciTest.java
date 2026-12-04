@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CatalogoItemEntity;
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CodigoCatalogo;
 import co.edu.unicauca.contratacionvri.comun.utilidades.DigitoVerificacionDian;
 import co.edu.unicauca.contratacionvri.contrato.ContratoPruebaBase;
@@ -38,13 +39,15 @@ class ReporteSireciTest extends ContratoPruebaBase {
     private static final int MES = LocalDate.now(ZoneId.of("America/Bogota")).getMonthValue();
     private static final String PERIODO = REPORTES + "/" + ANIO + "/" + MES;
 
+    private CatalogoItemEntity adicionEnTiempo;
+
     @BeforeEach
     void catalogosSireci() {
         item(CodigoCatalogo.NATURALEZA, "NATURAL", "1", "PERSONA NATURAL");
         item(CodigoCatalogo.NATURALEZA, "JURIDICA", "2", "PERSONA JURÍDICA");
         item(CodigoCatalogo.NATURALEZA, "CONSORCIO_UT", "3", "P JURÍDICA - UNIÓN TEMPORAL o CONSORCIO");
         item(CodigoCatalogo.TIPO_ADICION, "VALOR", "1", "ADICIÓN EN VALOR (DIFERENTE A PRÓRROGAS)");
-        item(CodigoCatalogo.TIPO_ADICION, "TIEMPO", "2", "ADICIÓN EN TIEMPO (PRÓRROGAS)");
+        adicionEnTiempo = item(CodigoCatalogo.TIPO_ADICION, "TIEMPO", "2", "ADICIÓN EN TIEMPO (PRÓRROGAS)");
         item(CodigoCatalogo.TIPO_ADICION, "VALOR_TIEMPO", "3", "ADICIÓN EN VALOR y EN TIEMPO");
         item(CodigoCatalogo.TIPO_ADICION, "SIN_ADICION", "4", "NO SE HA ADICIONADO NI EN VALOR y EN TIEMPO");
     }
@@ -165,6 +168,50 @@ class ReporteSireciTest extends ContratoPruebaBase {
         generar(REPORTES + "/" + ANIO + "/" + (MES - 1));
         generar(PERIODO);
         assertThat(primeraFila().get("vecesReportado").asInt()).isEqualTo(2);
+    }
+
+    /**
+     * El reporte de febrero, generado cuando ya hay datos de marzo, muestra los contratos como estaban
+     * al 28 de febrero: sin el pago ni la adición de marzo, y sin la fecha de inicio de marzo.
+     */
+    @Test
+    void elPeriodoNoIncluyeLoOcurridoDespuesDelCorte() throws Exception {
+        Assumptions.assumeTrue(MES > 3, "hace falta que marzo ya haya pasado para generar febrero con datos de marzo");
+        long id = contratoEnEjecucion(fecha(5, 4));
+        pagar(id, 1_000_000, fecha(2, 10));
+        pagar(id, 2_000_000, fecha(3, 10));
+        enviar("POST", URL + "/" + id + "/modificaciones", Map.of(
+                "tipoAdicionId", adicionEnTiempo.getId(), "dias", 10, "fecha", fecha(3, 10)))
+                .andExpect(status().isCreated());
+
+        Map<String, Object> m = completo();
+        m.put("fechaSuscripcion", fecha(2, 20));
+        m.put("fechaInicio", fecha(3, 2));
+        crearSuscritoId(m);
+
+        String febrero = REPORTES + "/" + ANIO + "/2";
+        assertThat(generar(febrero).get("contratos").asLong()).isEqualTo(2);
+        JsonNode filas = json.readTree(mvc.perform(get(febrero)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("filas");
+
+        JsonNode enEjecucion = filas.get(0);
+        assertThat(enEjecucion.get("numeroContrato").asText()).isEqualTo("6.1-17.13/001");
+        // Solo el pago de febrero: 1.000.000 de 10.000.000.
+        assertThat(enEjecucion.get("avanceFisicoReal").decimalValue()).isEqualByComparingTo("10");
+        // La adición de marzo no existía: plazo de 120 días, sin adición.
+        assertThat(enEjecucion.get("tipoAdicion").asText()).isEqualTo("4 NO SE HA ADICIONADO NI EN VALOR y EN TIEMPO");
+        assertThat(enEjecucion.get("adicionesDias").asInt()).isZero();
+        long transcurridos = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.of(ANIO, 1, 5), LocalDate.of(ANIO, 2, 28)) + 1;
+        assertThat(enEjecucion.get("avanceFisicoProgramado").decimalValue()).isEqualByComparingTo(
+                java.math.BigDecimal.valueOf(transcurridos * 100).divide(java.math.BigDecimal.valueOf(120), 2, java.math.RoundingMode.HALF_UP));
+        assertThat(enEjecucion.get("fechaInicio").asText()).isEqualTo(fecha(1, 5));
+
+        // Suscrito en febrero e iniciado en marzo: se reporta, pero sin fecha de inicio.
+        JsonNode porIniciar = filas.get(1);
+        assertThat(porIniciar.get("numeroContrato").asText()).isEqualTo("6.1-17.13/002");
+        assertThat(porIniciar.get("fechaSuscripcion").asText()).isEqualTo(fecha(2, 20));
+        assertThat(porIniciar.get("fechaInicio").isNull()).isTrue();
+        assertThat(porIniciar.get("avanceFisicoProgramado").decimalValue()).isEqualByComparingTo("0");
     }
 
     @Test

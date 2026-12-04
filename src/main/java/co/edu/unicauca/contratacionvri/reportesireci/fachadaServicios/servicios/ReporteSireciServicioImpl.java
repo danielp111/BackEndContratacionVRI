@@ -94,7 +94,7 @@ public class ReporteSireciServicioImpl implements IReporteSireciServicio {
         LocalDate corte = periodo.atEndOfMonth();
         List<ContratoEntity> contratos = contratoRepositorio.buscarParaSireci(periodo.atDay(1), corte, EstadoContrato.ANULADO);
         List<Long> ids = contratos.stream().map(ContratoEntity::getId).toList();
-        Map<Long, ResumenContratoDTORespuesta> resumenes = resumenServicio.resumenes(contratos, corte);
+        Map<Long, ResumenContratoDTORespuesta> resumenes = resumenServicio.resumenesAlCorte(contratos, corte);
         Map<Long, List<ContratoSeguimientoEntity>> seguimientos = ids.isEmpty() ? Map.of()
                 : seguimientoRepositorio.buscarDeContratos(ids).stream()
                         .collect(Collectors.groupingBy(s -> s.getContrato().getId()));

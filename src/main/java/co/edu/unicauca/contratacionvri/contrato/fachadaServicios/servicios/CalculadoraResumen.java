@@ -27,7 +27,20 @@ public final class CalculadoraResumen {
         public static final Totales VACIOS = new Totales(BigDecimal.ZERO, 0, BigDecimal.ZERO, 0);
     }
 
+    /** Resumen a hoy, con todo lo registrado (expediente y listados). */
     public static ResumenContratoDTORespuesta calcular(ContratoEntity c, Totales t, LocalDate hoy) {
+        return calcular(c, t, hoy, false);
+    }
+
+    /**
+     * Resumen a una fecha de corte (reporte SIRECI): los totales ya deben traer solo pagos y adiciones
+     * hasta el corte, y una terminación posterior al corte no cuenta (el avance programado no es 100).
+     */
+    public static ResumenContratoDTORespuesta calcularAlCorte(ContratoEntity c, Totales t, LocalDate corte) {
+        return calcular(c, t, corte, true);
+    }
+
+    private static ResumenContratoDTORespuesta calcular(ContratoEntity c, Totales t, LocalDate hoy, boolean alCorte) {
         ResumenContratoDTORespuesta r = new ResumenContratoDTORespuesta();
         BigDecimal valorInicial = c.getValorInicial();
         BigDecimal anticipo = c.getPresupuesto().getValorAnticipo() == null ? BigDecimal.ZERO : c.getPresupuesto().getValorAnticipo();
@@ -62,7 +75,11 @@ public final class CalculadoraResumen {
             }
         }
 
-        BigDecimal programado = avanceProgramado(c, plazoTotal, hoy);
+        LocalDate terminacion = c.getFechaTerminacion();
+        if (alCorte && terminacion != null && terminacion.isAfter(hoy)) {
+            terminacion = null;
+        }
+        BigDecimal programado = avanceProgramado(c.getFechaInicio(), terminacion, plazoTotal, hoy);
         r.setAvanceFisicoProgramado(programado);
         r.setAvancePresupuestalProgramado(programado);
 
@@ -76,17 +93,17 @@ public final class CalculadoraResumen {
     }
 
     /** Sin inicio: 0. Terminado: 100. En ejecución: días transcurridos (incluido el de hoy) sobre el plazo total. */
-    private static BigDecimal avanceProgramado(ContratoEntity c, Integer plazoTotal, LocalDate hoy) {
+    private static BigDecimal avanceProgramado(LocalDate inicio, LocalDate terminacion, Integer plazoTotal, LocalDate hoy) {
         if (plazoTotal == null || plazoTotal <= 0) {
             return null;
         }
-        if (c.getFechaInicio() == null) {
+        if (inicio == null) {
             return BigDecimal.ZERO.setScale(DECIMALES);
         }
-        if (c.getFechaTerminacion() != null) {
+        if (terminacion != null) {
             return CIEN.setScale(DECIMALES);
         }
-        long transcurridos = Math.max(0, Math.min(plazoTotal, ChronoUnit.DAYS.between(c.getFechaInicio(), hoy) + 1));
+        long transcurridos = Math.max(0, Math.min(plazoTotal, ChronoUnit.DAYS.between(inicio, hoy) + 1));
         return porcentaje(BigDecimal.valueOf(transcurridos), BigDecimal.valueOf(plazoTotal));
     }
 

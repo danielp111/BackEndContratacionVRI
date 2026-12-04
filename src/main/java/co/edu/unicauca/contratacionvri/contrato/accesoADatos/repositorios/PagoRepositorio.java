@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -31,4 +32,12 @@ public interface PagoRepositorio extends JpaRepository<PagoEntity, Long> {
             GROUP BY p.contrato.id
             """)
     List<Object[]> totales(@Param("contratoIds") Collection<Long> contratoIds);
+
+    /** Como {@link #totales}, pero solo con las filas de fecha hasta el corte (reporte SIRECI). */
+    @Query("""
+            SELECT p.contrato.id, SUM(p.valor), COUNT(p) FROM PagoEntity p
+            WHERE p.contrato.id IN :contratoIds AND p.fecha <= :corte
+            GROUP BY p.contrato.id
+            """)
+    List<Object[]> totalesHasta(@Param("contratoIds") Collection<Long> contratoIds, @Param("corte") LocalDate corte);
 }
