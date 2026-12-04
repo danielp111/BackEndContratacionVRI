@@ -24,6 +24,9 @@ public interface CatalogoItemRepositorio extends JpaRepository<CatalogoItemEntit
 
     Optional<CatalogoItemEntity> findByIdAndCatalogoId(Long id, Long catalogoId);
 
+    /** Ítem por su código mnemónico dentro de un catálogo (activo o no). */
+    Optional<CatalogoItemEntity> findByCatalogoCodigoAndCodigo(String codigoCatalogo, String codigo);
+
     boolean existsByCatalogoIdAndCodigo(Long catalogoId, String codigo);
 
     boolean existsByCatalogoIdAndNombreIgnoreCase(Long catalogoId, String nombre);

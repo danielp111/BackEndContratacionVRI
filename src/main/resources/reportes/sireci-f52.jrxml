@@ -1,0 +1,504 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Formulario 424 F5.2 "Gestión contractual" del SIRECI (columnas A a AU), en Excel.
+     Fila 1: título (vacía, combinada como en el formulario); fila 2: código de cada columna;
+     fila 3: encabezados; desde la fila 4: un contrato por fila. Los datos son ReporteSireciContratoEntity.fila
+     (FilaF52); los campos con punto leen la identificación anidada (contratista.nombre...).
+     Se edita con Jaspersoft Studio 7 o a mano; GeneradorExcelSireci lo compila al primer uso. -->
+<jasperReport name="sireci-f52" language="java" pageWidth="10975" pageHeight="842" columnWidth="10975" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0" whenNoDataType="AllSectionsNoDetail" ignorePagination="true">
+	<property name="net.sf.jasperreports.export.xls.sheet.names.all" value="F5.2 GESTIÓN CONTRACTUAL"/>
+	<property name="net.sf.jasperreports.export.xls.detect.cell.type" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.one.page.per.sheet" value="false"/>
+	<property name="net.sf.jasperreports.export.xls.remove.empty.space.between.rows" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.remove.empty.space.between.columns" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.white.page.background" value="false"/>
+	<property name="net.sf.jasperreports.export.xls.collapse.row.span" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.wrap.text" value="false"/>
+	<property name="net.sf.jasperreports.export.xls.freeze.row" value="4"/>
+	<property name="net.sf.jasperreports.print.keep.full.text" value="true"/>
+	<property name="net.sf.jasperreports.awt.ignore.missing.font" value="true"/>
+	<style name="base" default="true" fontName="Calibri" fontSize="11.0" vTextAlign="Middle">
+		<box>
+			<pen lineWidth="0.5" lineColor="#000000"/>
+		</box>
+	</style>
+	<style name="encabezado" style="base" mode="Opaque" backcolor="#D9D9D9" hTextAlign="Center" bold="true"/>
+	<field name="numeroContrato" class="java.lang.String"/>
+	<field name="fechaSuscripcion" class="java.time.LocalDate"/>
+	<field name="ordenadorNombre" class="java.lang.String"/>
+	<field name="ordenadorCedula" class="java.lang.String"/>
+	<field name="ordenadorCargo" class="java.lang.String"/>
+	<field name="vecesReportadoTexto" class="java.lang.String"/>
+	<field name="claseContrato" class="java.lang.String"/>
+	<field name="otraClase" class="java.lang.String"/>
+	<field name="objeto" class="java.lang.String"/>
+	<field name="valorInicial" class="java.math.BigDecimal"/>
+	<field name="recursosDeConvenioTexto" class="java.lang.String"/>
+	<field name="entidadNit" class="java.lang.String"/>
+	<field name="entidadDvTexto" class="java.lang.String"/>
+	<field name="contratistaNaturaleza" class="java.lang.String"/>
+	<field name="contratista.tipoIdentificacion" class="java.lang.String"/>
+	<field name="contratista.cedulaRut" class="java.lang.String"/>
+	<field name="contratista.nit" class="java.lang.String"/>
+	<field name="contratista.dvTexto" class="java.lang.String"/>
+	<field name="contratista.cedulaExtranjeria" class="java.lang.String"/>
+	<field name="contratista.nombre" class="java.lang.String"/>
+	<field name="tipoSeguimiento" class="java.lang.String"/>
+	<field name="interventor.tipoIdentificacion" class="java.lang.String"/>
+	<field name="interventor.cedulaRut" class="java.lang.String"/>
+	<field name="interventor.nit" class="java.lang.String"/>
+	<field name="interventor.dvTexto" class="java.lang.String"/>
+	<field name="interventor.cedulaExtranjeria" class="java.lang.String"/>
+	<field name="interventor.nombre" class="java.lang.String"/>
+	<field name="supervisor.tipoIdentificacion" class="java.lang.String"/>
+	<field name="supervisor.cedulaRut" class="java.lang.String"/>
+	<field name="supervisor.nit" class="java.lang.String"/>
+	<field name="supervisor.dvTexto" class="java.lang.String"/>
+	<field name="supervisor.cedulaExtranjeria" class="java.lang.String"/>
+	<field name="supervisor.nombre" class="java.lang.String"/>
+	<field name="plazoDias" class="java.lang.Integer"/>
+	<field name="tipoAnticipo" class="java.lang.String"/>
+	<field name="valorAnticipo" class="java.math.BigDecimal"/>
+	<field name="tipoAdicion" class="java.lang.String"/>
+	<field name="adicionesValor" class="java.math.BigDecimal"/>
+	<field name="adicionesDias" class="java.lang.Integer"/>
+	<field name="fechaInicio" class="java.time.LocalDate"/>
+	<field name="fechaTerminacion" class="java.time.LocalDate"/>
+	<field name="fechaLiquidacion" class="java.time.LocalDate"/>
+	<field name="avanceFisicoProgramado" class="java.math.BigDecimal"/>
+	<field name="avanceFisicoReal" class="java.math.BigDecimal"/>
+	<field name="avancePresupuestalProgramado" class="java.math.BigDecimal"/>
+	<field name="avancePresupuestalReal" class="java.math.BigDecimal"/>
+	<field name="observaciones" class="java.lang.String"/>
+	<columnHeader height="60">
+		<element kind="staticText" x="0" y="0" width="10975" height="20" style="encabezado">
+			<text><![CDATA[]]></text>
+		</element>
+		<element kind="textField" x="0" y="20" width="136" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(4)]]></expression>
+		</element>
+		<element kind="staticText" x="0" y="40" width="136" height="20" style="encabezado">
+			<text><![CDATA[NÚMERO DE CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="136" y="20" width="182" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(8)]]></expression>
+		</element>
+		<element kind="staticText" x="136" y="40" width="182" height="20" style="encabezado">
+			<text><![CDATA[FECHA SUSCRIPCIÓN CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="318" y="20" width="285" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(9)]]></expression>
+		</element>
+		<element kind="staticText" x="318" y="40" width="285" height="20" style="encabezado">
+			<text><![CDATA[NOMBRE DEL ORDENADOR DEL GASTO O SU DELEGADO]]></text>
+		</element>
+		<element kind="textField" x="603" y="20" width="342" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(10)]]></expression>
+		</element>
+		<element kind="staticText" x="603" y="40" width="342" height="20" style="encabezado">
+			<text><![CDATA[NÚMERO DE CÉDULA DEL ORDENADOR DEL GASTO O SU DELEGADO]]></text>
+		</element>
+		<element kind="textField" x="945" y="20" width="279" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(11)]]></expression>
+		</element>
+		<element kind="staticText" x="945" y="40" width="279" height="20" style="encabezado">
+			<text><![CDATA[CARGO DEL ORDENADOR DEL GASTO O SU DELEGADO]]></text>
+		</element>
+		<element kind="textField" x="1224" y="20" width="267" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(12)]]></expression>
+		</element>
+		<element kind="staticText" x="1224" y="40" width="267" height="20" style="encabezado">
+			<text><![CDATA[CANTIDAD DE VECES REGISTRADO EN EL SIRECI]]></text>
+		</element>
+		<element kind="textField" x="1491" y="20" width="171" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(20)]]></expression>
+		</element>
+		<element kind="staticText" x="1491" y="40" width="171" height="20" style="encabezado">
+			<text><![CDATA[CLASE DE CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="1662" y="20" width="210" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(24)]]></expression>
+		</element>
+		<element kind="staticText" x="1662" y="40" width="210" height="20" style="encabezado">
+			<text><![CDATA[DESCRIBA OTRA CLASE DE CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="1872" y="20" width="342" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(28)]]></expression>
+		</element>
+		<element kind="staticText" x="1872" y="40" width="342" height="20" style="encabezado">
+			<text><![CDATA[OBJETO DEL CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="2214" y="20" width="245" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(32)]]></expression>
+		</element>
+		<element kind="staticText" x="2214" y="40" width="245" height="20" style="encabezado">
+			<text><![CDATA[VALOR INICIAL DEL CONTRATO (En pesos)]]></text>
+		</element>
+		<element kind="textField" x="2459" y="20" width="342" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(36)]]></expression>
+		</element>
+		<element kind="staticText" x="2459" y="40" width="342" height="20" style="encabezado">
+			<text><![CDATA[RECURSOS PROVIENEN DE CONTRATO o CONVENIO INTERADTIVO?]]></text>
+		</element>
+		<element kind="textField" x="2801" y="20" width="290" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(40)]]></expression>
+		</element>
+		<element kind="staticText" x="2801" y="40" width="290" height="20" style="encabezado">
+			<text><![CDATA[ENTIDAD DE DONDE PROVIENEN LOS RECURSOS : NIT]]></text>
+		</element>
+		<element kind="textField" x="3091" y="20" width="444" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(44)]]></expression>
+		</element>
+		<element kind="staticText" x="3091" y="40" width="444" height="20" style="encabezado">
+			<text><![CDATA[ENTIDAD DE DONDE PROVIENEN LOS RECURSOS : DÍGITO DE VERIFICACIÓN DEL NIT]]></text>
+		</element>
+		<element kind="textField" x="3535" y="20" width="171" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(48)]]></expression>
+		</element>
+		<element kind="staticText" x="3535" y="40" width="171" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : NATURALEZA]]></text>
+		</element>
+		<element kind="textField" x="3706" y="20" width="222" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(52)]]></expression>
+		</element>
+		<element kind="staticText" x="3706" y="40" width="222" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : TIPO IDENTIFICACIÓN]]></text>
+		</element>
+		<element kind="textField" x="3928" y="20" width="239" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(56)]]></expression>
+		</element>
+		<element kind="staticText" x="3928" y="40" width="239" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : NÚMERO DE CÉDULA o RUT]]></text>
+		</element>
+		<element kind="textField" x="4167" y="20" width="199" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(60)]]></expression>
+		</element>
+		<element kind="staticText" x="4167" y="40" width="199" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : NÚMERO DEL NIT]]></text>
+		</element>
+		<element kind="textField" x="4366" y="20" width="307" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(64)]]></expression>
+		</element>
+		<element kind="staticText" x="4366" y="40" width="307" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : DÍGITO DE VERIFICACIÓN (NIT o RUT)]]></text>
+		</element>
+		<element kind="textField" x="4673" y="20" width="216" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(68)]]></expression>
+		</element>
+		<element kind="staticText" x="4673" y="40" width="216" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : CÉDULA EXTRANJERÍA]]></text>
+		</element>
+		<element kind="textField" x="4889" y="20" width="228" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(72)]]></expression>
+		</element>
+		<element kind="staticText" x="4889" y="40" width="228" height="20" style="encabezado">
+			<text><![CDATA[CONTRATISTA : NOMBRE COMPLETO]]></text>
+		</element>
+		<element kind="textField" x="5117" y="20" width="142" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(76)]]></expression>
+		</element>
+		<element kind="staticText" x="5117" y="40" width="142" height="20" style="encabezado">
+			<text><![CDATA[TIPO DE SEGUIMIENTO]]></text>
+		</element>
+		<element kind="textField" x="5259" y="20" width="222" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(80)]]></expression>
+		</element>
+		<element kind="staticText" x="5259" y="40" width="222" height="20" style="encabezado">
+			<text><![CDATA[INTERVENTOR : TIPO IDENTIFICACIÓN]]></text>
+		</element>
+		<element kind="textField" x="5481" y="20" width="239" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(84)]]></expression>
+		</element>
+		<element kind="staticText" x="5481" y="40" width="239" height="20" style="encabezado">
+			<text><![CDATA[INTERVENTOR : NÚMERO DE CÉDULA o RUT]]></text>
+		</element>
+		<element kind="textField" x="5720" y="20" width="199" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(88)]]></expression>
+		</element>
+		<element kind="staticText" x="5720" y="40" width="199" height="20" style="encabezado">
+			<text><![CDATA[INTERVENTOR  : NÚMERO DEL NIT]]></text>
+		</element>
+		<element kind="textField" x="5919" y="20" width="307" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(92)]]></expression>
+		</element>
+		<element kind="staticText" x="5919" y="40" width="307" height="20" style="encabezado">
+			<text><![CDATA[INTERVENTOR : DÍGITO DE VERIFICACIÓN (NIT o RUT)]]></text>
+		</element>
+		<element kind="textField" x="6226" y="20" width="216" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(96)]]></expression>
+		</element>
+		<element kind="staticText" x="6226" y="40" width="216" height="20" style="encabezado">
+			<text><![CDATA[INTERVENTOR : CÉDULA EXTRANJERÍA]]></text>
+		</element>
+		<element kind="textField" x="6442" y="20" width="228" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(100)]]></expression>
+		</element>
+		<element kind="staticText" x="6442" y="40" width="228" height="20" style="encabezado">
+			<text><![CDATA[INTERVENTOR : NOMBRE COMPLETO]]></text>
+		</element>
+		<element kind="textField" x="6670" y="20" width="222" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(104)]]></expression>
+		</element>
+		<element kind="staticText" x="6670" y="40" width="222" height="20" style="encabezado">
+			<text><![CDATA[SUPERVISOR : TIPO IDENTIFICACIÓN]]></text>
+		</element>
+		<element kind="textField" x="6892" y="20" width="239" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(108)]]></expression>
+		</element>
+		<element kind="staticText" x="6892" y="40" width="239" height="20" style="encabezado">
+			<text><![CDATA[SUPERVISOR : NÚMERO DE CÉDULA o RUT]]></text>
+		</element>
+		<element kind="textField" x="7131" y="20" width="199" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(112)]]></expression>
+		</element>
+		<element kind="staticText" x="7131" y="40" width="199" height="20" style="encabezado">
+			<text><![CDATA[SUPERVISOR : NÚMERO DEL NIT]]></text>
+		</element>
+		<element kind="textField" x="7330" y="20" width="307" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(116)]]></expression>
+		</element>
+		<element kind="staticText" x="7330" y="40" width="307" height="20" style="encabezado">
+			<text><![CDATA[SUPERVISOR : DÍGITO DE VERIFICACIÓN (NIT o RUT)]]></text>
+		</element>
+		<element kind="textField" x="7637" y="20" width="216" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(120)]]></expression>
+		</element>
+		<element kind="staticText" x="7637" y="40" width="216" height="20" style="encabezado">
+			<text><![CDATA[SUPERVISOR : CÉDULA EXTRANJERÍA]]></text>
+		</element>
+		<element kind="textField" x="7853" y="20" width="228" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(124)]]></expression>
+		</element>
+		<element kind="staticText" x="7853" y="40" width="228" height="20" style="encabezado">
+			<text><![CDATA[SUPERVISOR : NOMBRE COMPLETO]]></text>
+		</element>
+		<element kind="textField" x="8081" y="20" width="136" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(128)]]></expression>
+		</element>
+		<element kind="staticText" x="8081" y="40" width="136" height="20" style="encabezado">
+			<text><![CDATA[PLAZO DEL CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="8217" y="20" width="188" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(132)]]></expression>
+		</element>
+		<element kind="staticText" x="8217" y="40" width="188" height="20" style="encabezado">
+			<text><![CDATA[ANTICIPOS o PAGO ANTICIPADO]]></text>
+		</element>
+		<element kind="textField" x="8405" y="20" width="267" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(136)]]></expression>
+		</element>
+		<element kind="staticText" x="8405" y="40" width="267" height="20" style="encabezado">
+			<text><![CDATA[ANTICIPOS o PAGO ANTICIPADO : VALOR TOTAL]]></text>
+		</element>
+		<element kind="textField" x="8672" y="20" width="256" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(140)]]></expression>
+		</element>
+		<element kind="staticText" x="8672" y="40" width="256" height="20" style="encabezado">
+			<text><![CDATA[ADICIONES]]></text>
+		</element>
+		<element kind="textField" x="8928" y="20" width="165" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(144)]]></expression>
+		</element>
+		<element kind="staticText" x="8928" y="40" width="165" height="20" style="encabezado">
+			<text><![CDATA[ADICIONES : VALOR TOTAL]]></text>
+		</element>
+		<element kind="textField" x="9093" y="20" width="182" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(148)]]></expression>
+		</element>
+		<element kind="staticText" x="9093" y="40" width="182" height="20" style="encabezado">
+			<text><![CDATA[ADICIONES : NÚMERO DE DÍAS]]></text>
+		</element>
+		<element kind="textField" x="9275" y="20" width="153" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(152)]]></expression>
+		</element>
+		<element kind="staticText" x="9275" y="40" width="153" height="20" style="encabezado">
+			<text><![CDATA[FECHA INICIO CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="9428" y="20" width="182" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(156)]]></expression>
+		</element>
+		<element kind="staticText" x="9428" y="40" width="182" height="20" style="encabezado">
+			<text><![CDATA[FECHA TERMINACIÓN CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="9610" y="20" width="171" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(160)]]></expression>
+		</element>
+		<element kind="staticText" x="9610" y="40" width="171" height="20" style="encabezado">
+			<text><![CDATA[FECHA LIQUIDACIÓN CONTRATO]]></text>
+		</element>
+		<element kind="textField" x="9781" y="20" width="250" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(164)]]></expression>
+		</element>
+		<element kind="staticText" x="9781" y="40" width="250" height="20" style="encabezado">
+			<text><![CDATA[PORCENTAJE DE AVANCE FÍSICO PROGRAMADO]]></text>
+		</element>
+		<element kind="textField" x="10031" y="20" width="216" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(168)]]></expression>
+		</element>
+		<element kind="staticText" x="10031" y="40" width="216" height="20" style="encabezado">
+			<text><![CDATA[PORCENTAJE DE AVANCE FÍSICO REAL]]></text>
+		</element>
+		<element kind="textField" x="10247" y="20" width="267" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(172)]]></expression>
+		</element>
+		<element kind="staticText" x="10247" y="40" width="267" height="20" style="encabezado">
+			<text><![CDATA[PORCENTAJE AVANCE PRESUPUESTAL PROGRAMADO]]></text>
+		</element>
+		<element kind="textField" x="10514" y="20" width="233" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(176)]]></expression>
+		</element>
+		<element kind="staticText" x="10514" y="40" width="233" height="20" style="encabezado">
+			<text><![CDATA[PORCENTAJE AVANCE PRESUPUESTAL REAL]]></text>
+		</element>
+		<element kind="textField" x="10747" y="20" width="228" height="20" style="encabezado">
+			<expression><![CDATA[Integer.valueOf(180)]]></expression>
+		</element>
+		<element kind="staticText" x="10747" y="40" width="228" height="20" style="encabezado">
+			<text><![CDATA[OBSERVACIONES]]></text>
+		</element>
+	</columnHeader>
+	<detail>
+		<band height="20">
+			<element kind="textField" x="0" y="0" width="136" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{numeroContrato}]]></expression>
+			</element>
+			<element kind="textField" x="136" y="0" width="182" height="20" pattern="yyyy/MM/dd" blankWhenNull="true">
+				<expression><![CDATA[$F{fechaSuscripcion} == null ? null : java.sql.Date.valueOf($F{fechaSuscripcion})]]></expression>
+			</element>
+			<element kind="textField" x="318" y="0" width="285" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{ordenadorNombre}]]></expression>
+			</element>
+			<element kind="textField" x="603" y="0" width="342" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{ordenadorCedula} != null && $F{ordenadorCedula}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{ordenadorCedula}) : $F{ordenadorCedula}]]></expression>
+			</element>
+			<element kind="textField" x="945" y="0" width="279" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{ordenadorCargo}]]></expression>
+			</element>
+			<element kind="textField" x="1224" y="0" width="267" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{vecesReportadoTexto}]]></expression>
+			</element>
+			<element kind="textField" x="1491" y="0" width="171" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{claseContrato}]]></expression>
+			</element>
+			<element kind="textField" x="1662" y="0" width="210" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{otraClase}]]></expression>
+			</element>
+			<element kind="textField" x="1872" y="0" width="342" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{objeto}]]></expression>
+			</element>
+			<element kind="textField" x="2214" y="0" width="245" height="20" pattern="$ #,##0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{valorInicial}]]></expression>
+			</element>
+			<element kind="textField" x="2459" y="0" width="342" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{recursosDeConvenioTexto}]]></expression>
+			</element>
+			<element kind="textField" x="2801" y="0" width="290" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{entidadNit} != null && $F{entidadNit}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{entidadNit}) : $F{entidadNit}]]></expression>
+			</element>
+			<element kind="textField" x="3091" y="0" width="444" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{entidadDvTexto}]]></expression>
+			</element>
+			<element kind="textField" x="3535" y="0" width="171" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratistaNaturaleza}]]></expression>
+			</element>
+			<element kind="textField" x="3706" y="0" width="222" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratista.tipoIdentificacion}]]></expression>
+			</element>
+			<element kind="textField" x="3928" y="0" width="239" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratista.cedulaRut} != null && $F{contratista.cedulaRut}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{contratista.cedulaRut}) : $F{contratista.cedulaRut}]]></expression>
+			</element>
+			<element kind="textField" x="4167" y="0" width="199" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratista.nit} != null && $F{contratista.nit}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{contratista.nit}) : $F{contratista.nit}]]></expression>
+			</element>
+			<element kind="textField" x="4366" y="0" width="307" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratista.dvTexto}]]></expression>
+			</element>
+			<element kind="textField" x="4673" y="0" width="216" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratista.cedulaExtranjeria} != null && $F{contratista.cedulaExtranjeria}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{contratista.cedulaExtranjeria}) : $F{contratista.cedulaExtranjeria}]]></expression>
+			</element>
+			<element kind="textField" x="4889" y="0" width="228" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{contratista.nombre}]]></expression>
+			</element>
+			<element kind="textField" x="5117" y="0" width="142" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{tipoSeguimiento}]]></expression>
+			</element>
+			<element kind="textField" x="5259" y="0" width="222" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{interventor.tipoIdentificacion}]]></expression>
+			</element>
+			<element kind="textField" x="5481" y="0" width="239" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{interventor.cedulaRut} != null && $F{interventor.cedulaRut}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{interventor.cedulaRut}) : $F{interventor.cedulaRut}]]></expression>
+			</element>
+			<element kind="textField" x="5720" y="0" width="199" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{interventor.nit} != null && $F{interventor.nit}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{interventor.nit}) : $F{interventor.nit}]]></expression>
+			</element>
+			<element kind="textField" x="5919" y="0" width="307" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{interventor.dvTexto}]]></expression>
+			</element>
+			<element kind="textField" x="6226" y="0" width="216" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{interventor.cedulaExtranjeria} != null && $F{interventor.cedulaExtranjeria}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{interventor.cedulaExtranjeria}) : $F{interventor.cedulaExtranjeria}]]></expression>
+			</element>
+			<element kind="textField" x="6442" y="0" width="228" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{interventor.nombre}]]></expression>
+			</element>
+			<element kind="textField" x="6670" y="0" width="222" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{supervisor.tipoIdentificacion}]]></expression>
+			</element>
+			<element kind="textField" x="6892" y="0" width="239" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{supervisor.cedulaRut} != null && $F{supervisor.cedulaRut}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{supervisor.cedulaRut}) : $F{supervisor.cedulaRut}]]></expression>
+			</element>
+			<element kind="textField" x="7131" y="0" width="199" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{supervisor.nit} != null && $F{supervisor.nit}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{supervisor.nit}) : $F{supervisor.nit}]]></expression>
+			</element>
+			<element kind="textField" x="7330" y="0" width="307" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{supervisor.dvTexto}]]></expression>
+			</element>
+			<element kind="textField" x="7637" y="0" width="216" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{supervisor.cedulaExtranjeria} != null && $F{supervisor.cedulaExtranjeria}.matches("[0-9]{1,15}") ? (Object) Long.valueOf($F{supervisor.cedulaExtranjeria}) : $F{supervisor.cedulaExtranjeria}]]></expression>
+			</element>
+			<element kind="textField" x="7853" y="0" width="228" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{supervisor.nombre}]]></expression>
+			</element>
+			<element kind="textField" x="8081" y="0" width="136" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{plazoDias}]]></expression>
+			</element>
+			<element kind="textField" x="8217" y="0" width="188" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{tipoAnticipo}]]></expression>
+			</element>
+			<element kind="textField" x="8405" y="0" width="267" height="20" pattern="$ #,##0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{valorAnticipo}]]></expression>
+			</element>
+			<element kind="textField" x="8672" y="0" width="256" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{tipoAdicion}]]></expression>
+			</element>
+			<element kind="textField" x="8928" y="0" width="165" height="20" pattern="$ #,##0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{adicionesValor}]]></expression>
+			</element>
+			<element kind="textField" x="9093" y="0" width="182" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{adicionesDias}]]></expression>
+			</element>
+			<element kind="textField" x="9275" y="0" width="153" height="20" pattern="yyyy/MM/dd" blankWhenNull="true">
+				<expression><![CDATA[$F{fechaInicio} == null ? null : java.sql.Date.valueOf($F{fechaInicio})]]></expression>
+			</element>
+			<element kind="textField" x="9428" y="0" width="182" height="20" pattern="yyyy/MM/dd" blankWhenNull="true">
+				<expression><![CDATA[$F{fechaTerminacion} == null ? null : java.sql.Date.valueOf($F{fechaTerminacion})]]></expression>
+			</element>
+			<element kind="textField" x="9610" y="0" width="171" height="20" pattern="yyyy/MM/dd" blankWhenNull="true">
+				<expression><![CDATA[$F{fechaLiquidacion} == null ? null : java.sql.Date.valueOf($F{fechaLiquidacion})]]></expression>
+			</element>
+			<element kind="textField" x="9781" y="0" width="250" height="20" pattern="0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{avanceFisicoProgramado}]]></expression>
+			</element>
+			<element kind="textField" x="10031" y="0" width="216" height="20" pattern="0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{avanceFisicoReal}]]></expression>
+			</element>
+			<element kind="textField" x="10247" y="0" width="267" height="20" pattern="0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{avancePresupuestalProgramado}]]></expression>
+			</element>
+			<element kind="textField" x="10514" y="0" width="233" height="20" pattern="0.00" blankWhenNull="true">
+				<expression><![CDATA[$F{avancePresupuestalReal}]]></expression>
+			</element>
+			<element kind="textField" x="10747" y="0" width="228" height="20" blankWhenNull="true">
+				<expression><![CDATA[$F{observaciones}]]></expression>
+			</element>
+		</band>
+	</detail>
+</jasperReport>

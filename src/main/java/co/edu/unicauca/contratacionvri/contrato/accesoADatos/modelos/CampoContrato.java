@@ -24,6 +24,7 @@ public enum CampoContrato {
     NUMERO_PAGOS("Número de pagos"),
     FECHA_SUSCRIPCION("Fecha de suscripción"),
     FECHA_INICIO("Fecha de inicio"),
+    FECHA_TERMINACION_PACTADA("Fecha de terminación pactada"),
     FECHA_TERMINACION("Fecha de terminación"),
     FECHA_ACTA_FINAL("Fecha del acta final o liquidación"),
     RUBRO("Código de afectación presupuestal"),

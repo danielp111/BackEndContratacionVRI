@@ -84,6 +84,21 @@ class CalculadoraResumenTest {
         assertThat(CalculadoraResumen.calcular(sinPlazo, Totales.VACIOS, INICIO).getAvanceFisicoProgramado()).isNull();
     }
 
+    /** Reporte SIRECI: a la fecha de corte, una terminación posterior todavía no había ocurrido. */
+    @Test
+    void alCorteLaTerminacionPosteriorNoCuenta() {
+        ContratoEntity c = contrato(10_000_000, 100, INICIO);
+        c.setFechaTerminacion(LocalDate.of(2026, 4, 1));
+        LocalDate corte = LocalDate.of(2026, 3, 25);
+
+        assertThat(CalculadoraResumen.calcularAlCorte(c, Totales.VACIOS, corte).getAvanceFisicoProgramado()).isEqualTo(d("25.00"));
+        assertThat(CalculadoraResumen.calcularAlCorte(c, Totales.VACIOS, corte).getAvancePresupuestalProgramado()).isEqualTo(d("25.00"));
+        // Terminado hasta el corte (incluido el mismo día): 100.
+        assertThat(CalculadoraResumen.calcularAlCorte(c, Totales.VACIOS, LocalDate.of(2026, 4, 1)).getAvanceFisicoProgramado()).isEqualTo(d("100.00"));
+        // El resumen a hoy no cambia: con terminación registrada es 100.
+        assertThat(CalculadoraResumen.calcular(c, Totales.VACIOS, corte).getAvanceFisicoProgramado()).isEqualTo(d("100.00"));
+    }
+
     @Test
     void fechaEstimadaYSemestreEnQueFinaliza() {
         ContratoEntity c = contrato(10_000_000, 100, INICIO);

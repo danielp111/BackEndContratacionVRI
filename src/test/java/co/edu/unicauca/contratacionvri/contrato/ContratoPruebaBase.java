@@ -39,7 +39,7 @@ import co.edu.unicauca.contratacionvri.usuario.accesoADatos.modelos.Rol;
  * Maestros que necesita un contrato y utilidades para armar las peticiones. El año de las pruebas es
  * el actual, porque solo se crean contratos del año actual o del anterior.
  */
-abstract class ContratoPruebaBase extends PruebaIntegracionBase {
+public abstract class ContratoPruebaBase extends PruebaIntegracionBase {
 
     protected static final String URL = "/api/contratos";
     protected static final int ANIO = LocalDate.now(ZoneId.of("America/Bogota")).getYear();

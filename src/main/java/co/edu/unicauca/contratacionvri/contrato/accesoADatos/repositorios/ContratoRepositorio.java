@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +52,23 @@ public interface ContratoRepositorio extends JpaRepository<ContratoEntity, Long>
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM ContratoEntity c WHERE c.id = :id")
     Optional<ContratoEntity> bloquear(@Param("id") Long id);
+
+    /**
+     * Contratos que entran en un periodo del reporte SIRECI: suscritos hasta la fecha de corte, no
+     * anulados y vivos en el periodo (sin acta final o con acta final desde el primer día del periodo:
+     * el contrato liquidado en el mes se reporta ese mes por última vez). Orden: año, serie y consecutivo.
+     */
+    @EntityGraph(attributePaths = {"serie", "claseContrato", "contratista", "ordenadorGasto", "tipoSeguimiento", "presupuesto"})
+    @Query("""
+            SELECT c FROM ContratoEntity c
+            WHERE c.estado <> :anulado
+              AND c.fechaSuscripcion IS NOT NULL AND c.fechaSuscripcion <= :corte
+              AND (c.fechaActaFinal IS NULL OR c.fechaActaFinal >= :inicioPeriodo)
+            ORDER BY c.anio, c.serie.codigo, c.consecutivo
+            """)
+    List<ContratoEntity> buscarParaSireci(@Param("inicioPeriodo") LocalDate inicioPeriodo,
+                                          @Param("corte") LocalDate corte,
+                                          @Param("anulado") EstadoContrato anulado);
 
     boolean existsByTipoContratoId(Long tipoContratoId);
 

@@ -2,6 +2,7 @@ package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
 import java.util.List;
 
+import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.comun.fachadaServicios.PaginaRespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoActualizarDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCierreDTOPeticion;
@@ -20,6 +21,12 @@ public interface IContratoServicio {
     ContratoDTORespuesta crear(ContratoCrearDTOPeticion peticion);
 
     ContratoDTORespuesta consultarPorId(Long id);
+
+    /**
+     * Para otros dominios (p. ej. los datos SIRECI del contrato): el contrato con sus relaciones, 404 si
+     * no existe y 403 si el usuario es abogado y el contrato no es suyo.
+     */
+    ContratoEntity obtenerContratoAccesible(Long id);
 
     /** Solo los campos calculados (valor final, saldo, avances...). */
     ResumenContratoDTORespuesta consultarResumen(Long id);

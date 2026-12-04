@@ -1,6 +1,7 @@
 package co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,14 @@ public interface ContratoSeguimientoRepositorio extends JpaRepository<ContratoSe
             ORDER BY s.rol, s.desde, s.id
             """)
     List<ContratoSeguimientoEntity> buscarDelContrato(@Param("contratoId") Long contratoId);
+
+    /** Supervisores e interventores de varios contratos (reporte SIRECI), con su tercero. */
+    @Query("""
+            SELECT s FROM ContratoSeguimientoEntity s JOIN FETCH s.tercero
+            WHERE s.contrato.id IN :contratoIds
+            ORDER BY s.contrato.id, s.rol, s.desde, s.id
+            """)
+    List<ContratoSeguimientoEntity> buscarDeContratos(@Param("contratoIds") Collection<Long> contratoIds);
 
     Optional<ContratoSeguimientoEntity> findByIdAndContratoId(Long id, Long contratoId);
 

@@ -38,14 +38,27 @@ public class ResumenContratoServicio {
     }
 
     public Map<Long, ResumenContratoDTORespuesta> resumenes(Collection<ContratoEntity> contratos) {
+        return resumenes(contratos, hoy(), false);
+    }
+
+    /**
+     * Resúmenes tal como estaban al final de la fecha de corte (reporte SIRECI): solo los pagos y las
+     * adiciones con fecha hasta el corte, el avance programado a esa fecha y una terminación posterior
+     * al corte no cuenta. Así el reporte de un mes sale igual sin importar el día en que se genere.
+     */
+    public Map<Long, ResumenContratoDTORespuesta> resumenesAlCorte(Collection<ContratoEntity> contratos, LocalDate corte) {
+        return resumenes(contratos, corte, true);
+    }
+
+    private Map<Long, ResumenContratoDTORespuesta> resumenes(Collection<ContratoEntity> contratos, LocalDate fecha, boolean alCorte) {
         Map<Long, ResumenContratoDTORespuesta> resultado = new HashMap<>();
         if (contratos.isEmpty()) {
             return resultado;
         }
         List<Long> ids = contratos.stream().map(ContratoEntity::getId).toList();
-        Map<Long, Object[]> modificaciones = porContrato(modificacionRepositorio.totales(ids));
-        Map<Long, Object[]> pagos = porContrato(pagoRepositorio.totales(ids));
-        LocalDate hoy = hoy();
+        Map<Long, Object[]> modificaciones = porContrato(alCorte
+                ? modificacionRepositorio.totalesHasta(ids, fecha) : modificacionRepositorio.totales(ids));
+        Map<Long, Object[]> pagos = porContrato(alCorte ? pagoRepositorio.totalesHasta(ids, fecha) : pagoRepositorio.totales(ids));
         for (ContratoEntity c : contratos) {
             Object[] m = modificaciones.get(c.getId());
             Object[] p = pagos.get(c.getId());
@@ -54,7 +67,7 @@ public class ResumenContratoServicio {
                     m == null || m[2] == null ? 0 : ((Number) m[2]).intValue(),
                     p == null || p[1] == null ? BigDecimal.ZERO : (BigDecimal) p[1],
                     p == null ? 0 : ((Number) p[2]).longValue());
-            resultado.put(c.getId(), CalculadoraResumen.calcular(c, t, hoy));
+            resultado.put(c.getId(), alCorte ? CalculadoraResumen.calcularAlCorte(c, t, fecha) : CalculadoraResumen.calcular(c, t, fecha));
         }
         return resultado;
     }

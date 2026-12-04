@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -30,4 +31,12 @@ public interface ModificacionRepositorio extends JpaRepository<ModificacionEntit
             GROUP BY m.contrato.id
             """)
     List<Object[]> totales(@Param("contratoIds") Collection<Long> contratoIds);
+
+    /** Como {@link #totales}, pero solo con las filas de fecha hasta el corte (reporte SIRECI). */
+    @Query("""
+            SELECT m.contrato.id, SUM(m.valor), SUM(m.dias) FROM ModificacionEntity m
+            WHERE m.contrato.id IN :contratoIds AND m.fecha <= :corte
+            GROUP BY m.contrato.id
+            """)
+    List<Object[]> totalesHasta(@Param("contratoIds") Collection<Long> contratoIds, @Param("corte") LocalDate corte);
 }
