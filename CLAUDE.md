@@ -132,6 +132,7 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 ### Límites
 - Objeto y observaciones: máximo 390 caracteres.
 - Saldo y valor inicial no negativos. Porcentajes entre 0 y 100.
+- Valores en pesos **enteros, sin centavos**: valor sin IVA, IVA, valor del anticipo, valor del CDP y del RP, valor de la adición y valor del pago (`@Digits(integer = 16, fraction = 0)`; con centavos, 400 con el error en el campo). `1500000.00` se acepta porque Jackson quita los ceros decimales. Las columnas siguen en `DECIMAL(18,2)`; los calculados que salen de divisiones (valor diario, días ejecutados, avances) conservan 2 decimales.
 - Fecha de suscripción dentro del año de la vigencia.
 - Los campos de lista solo aceptan valores activos del catálogo.
 - Avisar (sin bloquear) si un contratista tiene más de un contrato en el año: posible fraccionamiento.
@@ -140,7 +141,7 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 
 Convenciones del modelo:
 - Llaves primarias `id BIGINT AUTO_INCREMENT`, salvo donde se indica otra.
-- Dinero en `DECIMAL(18,2)` (pesos colombianos), porcentajes en `DECIMAL(5,2)`, fechas en `DATE`, marcas de tiempo en `DATETIME`.
+- Dinero en `DECIMAL(18,2)` (pesos colombianos; la API solo recibe pesos enteros, ver "Límites"), porcentajes en `DECIMAL(5,2)`, fechas en `DATE`, marcas de tiempo en `DATETIME`.
 - Los enumerados se guardan como `VARCHAR` con los valores indicados (en JPA, `@Enumerated(EnumType.STRING)`).
 - Los campos que apuntan a `catalogo_item` deben pertenecer al catálogo indicado entre paréntesis.
 - Todas las tablas de negocio llevan además `creado_en`, `creado_por`, `actualizado_en` y `actualizado_por` (no se repiten abajo).
@@ -537,7 +538,7 @@ Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `
 - Errores: `excepciones/ControladorExcepciones` devuelve siempre `ErrorRespuesta` (codigoError, mensaje, codigoHttp, url, metodo, fecha, errores por campo). Lanzar `EntidadNoExisteException` (404), `EntidadYaExisteException` (409) o `ReglaNegocioException` (400) desde los servicios.
 - Las entidades de negocio extienden `comun/accesoADatos/EntidadAuditable`, que trae `creado_en/por` y `actualizado_en/por` llenados por JPA Auditing (`configuracion/ConfiguracionAuditoria`); `*_por` es el id del usuario autenticado (nulo fuera de una petición, p. ej. en la carga inicial).
 - Relaciones entre dominios: el DTOPeticion recibe el id (`usuarioId`, `dependenciaId`…); el servicio la valida con el método `obtener…Valido` del servicio del otro dominio (existe, está activa, pertenece al catálogo correcto) y la asigna. ModelMapper no copia relaciones: en el TypeMap de la petición se hacen `skip` de los setters de relación. Al actualizar, solo se exige que esté activo un valor que cambia.
-- Textos: Jackson normaliza todo texto al leer el JSON, antes de `@Valid` (`configuracion/ConfiguracionJackson`): recorta, colapsa espacios horizontales repetidos y convierte `""` en `null`. Cada servicio termina la limpieza con `comun/utilidades/Textos` (correos en minúsculas; documentos y códigos en mayúsculas). Los nombres que se muestran al usuario y en reportes (dependencias, tipos de contrato, clases SIRECI, rubros, terceros, proyectos) se guardan tal como se escriben, con tildes; la collation evita duplicados por mayúsculas o tildes.
+- Textos: Jackson normaliza todo texto al leer el JSON, antes de `@Valid` (`configuracion/ConfiguracionJackson`): recorta, colapsa espacios horizontales repetidos y convierte `""` en `null`; en los números quita los ceros decimales (`1500000.00` → `1500000`). Cada servicio termina la limpieza con `comun/utilidades/Textos` (correos en minúsculas; documentos y códigos en mayúsculas). Los nombres que se muestran al usuario y en reportes (dependencias, tipos de contrato, clases SIRECI, rubros, terceros, proyectos) se guardan tal como se escriben, con tildes; la collation evita duplicados por mayúsculas o tildes.
 - Búsquedas paginadas: devuelven `comun/fachadaServicios/PaginaRespuesta` (contenido, pagina, tamanio, totalElementos, totalPaginas, primera, ultima), con parámetros `pagina` (desde 0) y `tamanio` (1 a 100) y orden fijo definido por el servicio. Los comodines de LIKE del usuario se escapan con `!`.
 - Abogados: `GET /api/abogados?activo=`, `GET/PUT /api/abogados/{id}`, `POST /api/abogados` y `PATCH /{id}/estado` (escribir, solo ADMIN). `PUT /api/abogados/yo` (solo ABOGADO): el abogado de la sesión cambia su `correoInstitucional`, `telefono` y `tarjetaProfesional` (formulario completo: lo que no se envía queda vacío) y recibe su ficha; 403 si su usuario no tiene ficha de abogado, 400 si está inactiva. El abogado se busca por el usuario autenticado en cada petición.
 - Proyectos: `POST /api/proyectos` (con `idProyecto`), `GET/PUT /api/proyectos/{idProyecto}` (un `idProyecto` distinto en el cuerpo da 400), `PATCH /{idProyecto}/estado`, `GET /api/proyectos?id=&nombre=&director=&activo=&pagina=&tamanio=` y `GET /api/proyectos/activos?texto=` para selectores. Los demás dominios validan un proyecto con `IProyectoServicio.obtenerProyectoValido(id, exigirActivo)`.
