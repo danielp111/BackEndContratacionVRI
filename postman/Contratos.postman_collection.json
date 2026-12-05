@@ -725,6 +725,38 @@
           }
         },
         {
+          "name": "1.3b Rechazar valores en pesos con centavos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "const r = pm.response.json();",
+                  "pm.test('Error de validación', () => pm.expect(r.codigoError).to.eql('GC-0005'));",
+                  "pm.test('Pide pesos enteros en valorSinIva', () => pm.expect(r.errores['valorSinIva']).to.include('pesos enteros, sin decimales'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{tokenAbogado}}", "type": "string" }] },
+            "url": "{{baseUrl}}/contratos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoContratoId\": {{tipoId}},\n  \"anio\": {{anio}},\n  \"responsableId\": {{abogadoId}},\n  \"objeto\": \"Valor con centavos\",\n  \"valorSinIva\": 1500000.50,\n  \"iva\": 0\n}"
+            }
+          }
+        },
+        {
           "name": "1.4 El número del intento fallido no se consumió",
           "event": [
             {

@@ -1294,6 +1294,37 @@
           }
         },
         {
+          "name": "3.3b Rechazar un CDP con centavos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "const r = pm.response.json();",
+                  "pm.test('Error de validación', () => pm.expect(r.codigoError).to.eql('GC-0005'));",
+                  "pm.test('Pide pesos enteros en valor', () => pm.expect(r.errores['valor']).to.include('pesos enteros, sin decimales'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cdp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-CENTAVOS\",\n  \"valor\": 1000.50\n}"
+            }
+          }
+        },
+        {
           "name": "3.4 Corregir un CDP",
           "event": [
             {
@@ -1704,6 +1735,37 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"valor\": 1000,\n  \"fecha\": \"{{anio}}-03-01\"\n}"
+            }
+          }
+        },
+        {
+          "name": "5.1b Rechazar un pago con centavos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "const r = pm.response.json();",
+                  "pm.test('Error de validación', () => pm.expect(r.codigoError).to.eql('GC-0005'));",
+                  "pm.test('Pide pesos enteros en valor', () => pm.expect(r.errores['valor']).to.include('pesos enteros, sin decimales'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000.50,\n  \"fecha\": \"{{anio}}-04-01\"\n}"
             }
           }
         },

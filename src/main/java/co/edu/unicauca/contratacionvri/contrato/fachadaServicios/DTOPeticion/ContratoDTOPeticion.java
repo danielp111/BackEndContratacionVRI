@@ -49,11 +49,11 @@ public class ContratoDTOPeticion {
     private Long tipoSeguimientoId;
 
     @PositiveOrZero(message = "El valor sin IVA no puede ser negativo")
-    @Digits(integer = 16, fraction = 2, message = "El valor sin IVA admite 16 enteros y 2 decimales")
+    @Digits(integer = 16, fraction = 0, message = "El valor sin IVA debe estar en pesos enteros, sin decimales (máximo 16 dígitos)")
     private BigDecimal valorSinIva;
 
     @PositiveOrZero(message = "El IVA no puede ser negativo")
-    @Digits(integer = 16, fraction = 2, message = "El IVA admite 16 enteros y 2 decimales")
+    @Digits(integer = 16, fraction = 0, message = "El IVA debe estar en pesos enteros, sin decimales (máximo 16 dígitos)")
     private BigDecimal iva;
 
     @Positive(message = "El plazo debe ser mayor que cero días")

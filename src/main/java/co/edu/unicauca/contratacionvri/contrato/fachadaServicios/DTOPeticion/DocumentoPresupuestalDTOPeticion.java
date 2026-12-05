@@ -22,7 +22,7 @@ public class DocumentoPresupuestalDTOPeticion {
     private String numero;
 
     @Positive(message = "El valor debe ser mayor que cero")
-    @Digits(integer = 16, fraction = 2, message = "El valor admite 16 enteros y 2 decimales")
+    @Digits(integer = 16, fraction = 0, message = "El valor debe estar en pesos enteros, sin decimales (máximo 16 dígitos)")
     private BigDecimal valor;
 
     private LocalDate fecha;

@@ -18,7 +18,7 @@ public class PagoDTOPeticion {
 
     @NotNull(message = "El valor del pago es obligatorio")
     @Positive(message = "El valor del pago debe ser mayor que cero")
-    @Digits(integer = 16, fraction = 2, message = "El valor admite 16 enteros y 2 decimales")
+    @Digits(integer = 16, fraction = 0, message = "El valor del pago debe estar en pesos enteros, sin decimales (máximo 16 dígitos)")
     private BigDecimal valor;
 
     @NotNull(message = "La fecha del pago es obligatoria")

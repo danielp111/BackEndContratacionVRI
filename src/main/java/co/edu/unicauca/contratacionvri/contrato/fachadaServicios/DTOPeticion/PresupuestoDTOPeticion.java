@@ -44,6 +44,6 @@ public class PresupuestoDTOPeticion {
     private Long tipoAnticipoId;
 
     @PositiveOrZero(message = "El valor del anticipo no puede ser negativo")
-    @Digits(integer = 16, fraction = 2, message = "El valor del anticipo admite 16 enteros y 2 decimales")
+    @Digits(integer = 16, fraction = 0, message = "El valor del anticipo debe estar en pesos enteros, sin decimales (máximo 16 dígitos)")
     private BigDecimal valorAnticipo;
 }
