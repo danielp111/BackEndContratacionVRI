@@ -586,7 +586,7 @@
             "url": "{{baseUrl}}/ordenadores-gasto",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"terceroId\": {{terceroOrdenadorId}},\n  \"cargo\": \"Vicerrector de prueba C{{sufijo}}\",\n  \"fechaDesde\": \"{{anio}}-01-01\"\n}"
+              "raw": "{\n  \"terceroId\": {{terceroOrdenadorId}},\n  \"cargo\": \"Vicerrector de prueba C{{sufijo}}\",\n  \"fechaDesde\": \"{{anio}}-01-01\",\n  \"fechaHasta\": \"{{anio}}-12-31\"\n}"
             }
           }
         },

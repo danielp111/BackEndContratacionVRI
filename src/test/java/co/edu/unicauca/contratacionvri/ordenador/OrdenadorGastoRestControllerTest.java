@@ -74,9 +74,12 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
         return terceroRepositorio.save(p);
     }
 
+    /** Fecha hasta lejana, para los periodos que en las pruebas deben seguir vigentes. */
+    private static final String LEJOS = "2030-12-31";
+
     private OrdenadorGastoDTOPeticion periodo(PersonaNaturalEntity t, String cargo, String desde, String hasta) {
         return OrdenadorGastoDTOPeticion.builder().terceroId(t.getId()).cargo(cargo)
-                .fechaDesde(LocalDate.parse(desde)).fechaHasta(hasta == null ? null : LocalDate.parse(hasta)).build();
+                .fechaDesde(LocalDate.parse(desde)).fechaHasta(LocalDate.parse(hasta)).build();
     }
 
     private ResultActions enviar(String metodo, String url, Object cuerpo) throws Exception {
@@ -96,7 +99,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
         @Test
         void devuelveLosDatosDelTerceroListosParaElSireci() throws Exception {
-            enviar("POST", URL, "{\"terceroId\": %d, \"cargo\": \"  Vicerrector   de Investigaciones \", \"fechaDesde\": \"2026-01-01\"}"
+            enviar("POST", URL, "{\"terceroId\": %d, \"cargo\": \"  Vicerrector   de Investigaciones \", \"fechaDesde\": \"2026-01-01\", \"fechaHasta\": \"2030-12-31\"}"
                     .formatted(pino.getId()))
                     .andExpect(status().isCreated())
                     .andExpect(header().exists("Location"))
@@ -108,7 +111,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
                     .andExpect(jsonPath("$.esDelegado").value(false))
                     .andExpect(jsonPath("$.actoDelegacion").value(nullValue()))
                     .andExpect(jsonPath("$.fechaDesde").value("2026-01-01"))
-                    .andExpect(jsonPath("$.fechaHasta").value(nullValue()))
+                    .andExpect(jsonPath("$.fechaHasta").value("2030-12-31"))
                     .andExpect(jsonPath("$.vigente").value(true))
                     .andExpect(jsonPath("$.activo").value(true))
                     .andExpect(jsonPath("$.etiqueta").value("FRANCISCO JOSE PINO CORREA - " + VRI))
@@ -117,7 +120,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
         @Test
         void elTerceroDebeExistirSerPersonaNaturalYEstarActivo() throws Exception {
-            OrdenadorGastoDTOPeticion p = periodo(pino, VRI, "2026-01-01", null);
+            OrdenadorGastoDTOPeticion p = periodo(pino, VRI, "2026-01-01", LEJOS);
             p.setTerceroId(999_999L);
             enviar("POST", URL, p).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("El ordenador del gasto con id 999999 no existe"));
@@ -133,7 +136,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
             hurtado.setActivo(false);
             terceroRepositorio.save(hurtado);
-            enviar("POST", URL, periodo(hurtado, "Rector", "2026-01-01", null)).andExpect(status().isBadRequest())
+            enviar("POST", URL, periodo(hurtado, "Rector", "2026-01-01", LEJOS)).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("El ordenador del gasto DEIBAR RENE HURTADO HERRERA está inactivo"));
             assertThat(ordenadorGastoRepositorio.count()).isZero();
         }
@@ -150,12 +153,12 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
         @Test
         void elActoDeDelegacionEsObligatorioSoloSiEsDelegado() throws Exception {
-            OrdenadorGastoDTOPeticion delegadoSinActo = periodo(pino, "Rector Delegatario", "2026-01-01", null);
+            OrdenadorGastoDTOPeticion delegadoSinActo = periodo(pino, "Rector Delegatario", "2026-01-01", LEJOS);
             delegadoSinActo.setEsDelegado(true);
             enviar("POST", URL, delegadoSinActo).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value(containsString("el acto de delegación")));
 
-            OrdenadorGastoDTOPeticion actoSinDelegacion = periodo(pino, VRI, "2026-01-01", null);
+            OrdenadorGastoDTOPeticion actoSinDelegacion = periodo(pino, VRI, "2026-01-01", LEJOS);
             actoSinDelegacion.setActoDelegacion("Resolución 0123 de 2026");
             enviar("POST", URL, actoSinDelegacion).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("El acto de delegación solo aplica cuando el ordenador firma por delegación"));
@@ -173,7 +176,16 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
                     .andExpect(jsonPath("$.codigoError").value("GC-0005"))
                     .andExpect(jsonPath("$.errores.terceroId").exists())
                     .andExpect(jsonPath("$.errores.cargo").value("El cargo es obligatorio"))
-                    .andExpect(jsonPath("$.errores.fechaDesde").value("La fecha desde es obligatoria"));
+                    .andExpect(jsonPath("$.errores.fechaDesde").value("La fecha desde es obligatoria"))
+                    .andExpect(jsonPath("$.errores.fechaHasta").value("La fecha hasta es obligatoria"));
+            // Al crear y al actualizar: ya no hay periodos abiertos nuevos.
+            enviar("POST", URL, "{\"terceroId\": %d, \"cargo\": \"Rector\", \"fechaDesde\": \"2026-01-01\"}".formatted(pino.getId()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.fechaHasta").value("La fecha hasta es obligatoria"));
+            long id = crear(URL, periodo(pino, "Rector", "2026-01-01", LEJOS));
+            enviar("PUT", URL + "/" + id, "{\"terceroId\": %d, \"cargo\": \"Rector\", \"fechaDesde\": \"2026-01-01\"}".formatted(pino.getId()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.fechaHasta").value("La fecha hasta es obligatoria"));
             enviar("POST", URL, "{\"terceroId\": %d, \"cargo\": \"X\", \"fechaDesde\": \"2026-02-30\"}".formatted(pino.getId()))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.codigoError").value("GC-0006"));
@@ -185,16 +197,16 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
     @Nested
     class Cruces {
 
-        private long abierto;
+        private long abierto; // vigente hasta LEJOS
 
         @BeforeEach
         void periodoAbierto() throws Exception {
-            abierto = crear(URL, periodo(pino, VRI, "2026-01-01", null));
+            abierto = crear(URL, periodo(pino, VRI, "2026-01-01", LEJOS));
         }
 
         @Test
         void elMismoTerceroYCargoNoPuedenTenerPeriodosQueSeCrucen() throws Exception {
-            enviar("POST", URL, periodo(pino, VRI, "2026-06-01", null))
+            enviar("POST", URL, periodo(pino, VRI, "2026-06-01", LEJOS))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.codigoError").value("GC-0002"))
                     .andExpect(jsonPath("$.mensaje").value(containsString("ya tiene un periodo activo como " + VRI)));
@@ -206,13 +218,13 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
         @Test
         void elCargoSeComparaSinMayusculas() throws Exception {
-            enviar("POST", URL, periodo(pino, "VICERRECTOR DE INVESTIGACIONES", "2026-03-01", null)).andExpect(status().isConflict());
+            enviar("POST", URL, periodo(pino, "VICERRECTOR DE INVESTIGACIONES", "2026-03-01", LEJOS)).andExpect(status().isConflict());
         }
 
         @Test
         void otroCargoUOtroTerceroNoSeCruzan() throws Exception {
             enviar("POST", URL, periodo(pino, "Rector Delegatario", "2026-02-01", "2026-02-28")).andExpect(status().isCreated());
-            enviar("POST", URL, periodo(hurtado, VRI, "2026-02-01", null)).andExpect(status().isCreated());
+            enviar("POST", URL, periodo(hurtado, VRI, "2026-02-01", LEJOS)).andExpect(status().isCreated());
         }
 
         @Test
@@ -233,8 +245,8 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
             enviar("PUT", URL + "/" + abierto, cambio).andExpect(status().isOk())
                     .andExpect(jsonPath("$.fechaHasta").value("2026-12-31"));
 
-            long otro = crear(URL, periodo(pino, VRI, "2027-01-01", null));
-            enviar("PUT", URL + "/" + otro, periodo(pino, VRI, "2026-12-01", null)).andExpect(status().isConflict());
+            long otro = crear(URL, periodo(pino, VRI, "2027-01-01", LEJOS));
+            enviar("PUT", URL + "/" + otro, periodo(pino, VRI, "2026-12-01", LEJOS)).andExpect(status().isConflict());
         }
     }
 
@@ -242,18 +254,18 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
     @Test
     void conContratosNoCambianTerceroCargoNiFechaDesdePeroSiSeCierra() throws Exception {
-        long id = crear(URL, periodo(pino, VRI, "2026-01-01", null));
+        long id = crear(URL, periodo(pino, VRI, "2026-01-01", LEJOS));
         doReturn(true).when(usoChecker).existenContratosConOrdenador(id);
 
         mvc.perform(get(URL + "/" + id)).andExpect(jsonPath("$.datosEditables").value(false));
-        enviar("PUT", URL + "/" + id, periodo(hurtado, VRI, "2026-01-01", null))
+        enviar("PUT", URL + "/" + id, periodo(hurtado, VRI, "2026-01-01", LEJOS))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value(containsString("ya tiene contratos")));
-        enviar("PUT", URL + "/" + id, periodo(pino, "Rector", "2026-01-01", null)).andExpect(status().isBadRequest());
-        enviar("PUT", URL + "/" + id, periodo(pino, VRI, "2026-02-01", null)).andExpect(status().isBadRequest());
+        enviar("PUT", URL + "/" + id, periodo(pino, "Rector", "2026-01-01", LEJOS)).andExpect(status().isBadRequest());
+        enviar("PUT", URL + "/" + id, periodo(pino, VRI, "2026-02-01", LEJOS)).andExpect(status().isBadRequest());
 
         // Lo demás sí: delegación y fecha hasta, y cerrar el periodo.
-        OrdenadorGastoDTOPeticion delegado = periodo(pino, VRI, "2026-01-01", null);
+        OrdenadorGastoDTOPeticion delegado = periodo(pino, VRI, "2026-01-01", LEJOS);
         delegado.setEsDelegado(true);
         delegado.setActoDelegacion("Resolución 0123 de 2026");
         enviar("PUT", URL + "/" + id, delegado).andExpect(status().isOk()).andExpect(jsonPath("$.esDelegado").value(true));
@@ -264,7 +276,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
 
     @Test
     void cerrarElPeriodo() throws Exception {
-        long id = crear(URL, periodo(pino, VRI, "2026-01-01", null));
+        long id = crear(URL, periodo(pino, VRI, "2026-01-01", LEJOS));
 
         enviar("PATCH", URL + "/" + id + "/cerrar", "{\"fechaHasta\": \"2025-12-31\"}")
                 .andExpect(status().isBadRequest())
@@ -289,7 +301,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
         @BeforeEach
         void periodos() throws Exception {
             crear(URL, periodo(pino, VRI, "2026-01-01", "2026-06-30"));
-            crear(URL, periodo(hurtado, "Rector", "2026-01-01", null));
+            crear(URL, periodo(hurtado, "Rector", "2026-01-01", LEJOS));
             PersonaNaturalEntity villada = personaNatural("7551810", "HECTOR SAMUEL", "VILLADA CASTILLO");
             crear(URL, periodo(villada, VRI, "2020-01-01", "2022-12-31"));
             long delegatario = crear(URL, periodo(pino, "Rector Delegatario", "2026-03-01", "2026-03-15"));
@@ -362,7 +374,7 @@ class OrdenadorGastoRestControllerTest extends PruebaIntegracionBase {
         mvc.perform(get(URL + "/999999"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.codigoError").value("GC-0003"));
-        enviar("PUT", URL + "/999999", periodo(pino, VRI, "2026-01-01", null)).andExpect(status().isNotFound());
+        enviar("PUT", URL + "/999999", periodo(pino, VRI, "2026-01-01", LEJOS)).andExpect(status().isNotFound());
         enviar("PATCH", URL + "/999999/cerrar", "{\"fechaHasta\": \"2026-06-30\"}").andExpect(status().isNotFound());
         mvc.perform(patch(URL + "/999999/estado").param("activo", "false")).andExpect(status().isNotFound());
         mvc.perform(post(URL).contentType(MediaType.TEXT_PLAIN).content("Pino"))
