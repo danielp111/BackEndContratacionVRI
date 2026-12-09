@@ -1,0 +1,1041 @@
+{
+  "info": {
+    "name": "Contratación VRI - Estadísticas",
+    "description": "Estadísticas de contratos (GET /api/estadisticas/contratos/...): por fuente de financiación, por estado con la fecha de suscripción en un rango, por proyecto y de un proyecto, y por fecha de terminación pactada o de terminación en un rango. No cuentan los anulados; fuente y proyecto aceptan anio para filtrar por vigencia, y las terminaciones traen la lista de contratos. Las ven ADMIN, ABOGADO y VICERRECTOR. Como los datos dependen de la base, las pruebas verifican que los conteos cuadran entre sí (las partes suman el total y los tres roles ven el mismo total). Ejecutar COMPLETA y EN ORDEN.\n\nRequiere el perfil dev: {{token}} es el token del ADMIN (python herramientas/token-local.py danielp@unicauca.edu.co) y {{claveTokens}} la clave VRI_CLAVE_TOKENS_LOCALES del .env, con la que la colección firma los tokens del abogado y del vicerrector. Con newman: --env-var token=... --env-var claveTokens=...\n\nCada ejecución crea un usuario ABOGADO y uno VICERRECTOR y al final los deja inactivos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "claveTokens",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "clientId",
+      "value": "25214454046-i2uktrrb8nuo3dqnufnssb3qrfd3769u.apps.googleusercontent.com"
+    },
+    {
+      "key": "sufijo",
+      "value": ""
+    },
+    {
+      "key": "anio",
+      "value": ""
+    },
+    {
+      "key": "usuarioAbogadoId",
+      "value": ""
+    },
+    {
+      "key": "usuarioVicerrectorId",
+      "value": ""
+    },
+    {
+      "key": "tokenAbogado",
+      "value": ""
+    },
+    {
+      "key": "tokenVicerrector",
+      "value": ""
+    },
+    {
+      "key": "proyectoId",
+      "value": ""
+    },
+    {
+      "key": "contratosDelProyecto",
+      "value": ""
+    },
+    {
+      "key": "totalContratos",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Preparación",
+      "item": [
+        {
+          "name": "0.1 Crear un usuario ABOGADO",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const sufijo = Date.now().toString().slice(-8);",
+                  "pm.collectionVariables.set('sufijo', sufijo);",
+                  "pm.collectionVariables.set('anio', new Date().getFullYear().toString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usuarioAbogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"est.abogado.{{sufijo}}@unicauca.edu.co\",\n  \"nombre\": \"Abogado Estadísticas {{sufijo}}\",\n  \"rol\": \"ABOGADO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "0.2 Crear un usuario VICERRECTOR y firmar los tokens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usuarioVicerrectorId', pm.response.json().id);",
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = { iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 3600 };",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "const sufijo = pm.collectionVariables.get('sufijo');",
+                  "pm.collectionVariables.set('tokenAbogado', firmar('est.abogado.' + sufijo + '@unicauca.edu.co'));",
+                  "pm.collectionVariables.set('tokenVicerrector', firmar('est.vicerrector.' + sufijo + '@unicauca.edu.co'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"est.vicerrector.{{sufijo}}@unicauca.edu.co\",\n  \"nombre\": \"Vicerrector Estadísticas {{sufijo}}\",\n  \"rol\": \"VICERRECTOR\"\n}"
+            }
+          }
+        },
+        {
+          "name": "0.3 Tomar un proyecto existente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test('Hay al menos un proyecto', () => pm.expect(p.contenido.length).to.be.at.least(1));",
+                  "if (p.contenido.length) { pm.collectionVariables.set('proyectoId', p.contenido[0].idProyecto); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/proyectos?tamanio=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "proyectos"
+              ],
+              "query": [
+                {
+                  "key": "tamanio",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 ADMIN: conteos y validaciones",
+      "item": [
+        {
+          "name": "1.1 Por fuente de financiación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Trae las 5 fuentes de la carga inicial, también con 0', () => {",
+                  "    const nombres = r.fuentes.map(f => f.nombre);",
+                  "    ['Funcionamiento', 'Inversión', 'SGR', 'Externos', 'Otro'].forEach(n => pm.expect(nombres).to.include(n));",
+                  "});",
+                  "pm.test('Las fuentes más los contratos sin fuente suman el total', () => {",
+                  "    const suma = r.fuentes.reduce((s, f) => s + f.cantidad, 0) + r.sinFuente;",
+                  "    pm.expect(suma).to.eql(r.totalContratos);",
+                  "});",
+                  "pm.test('Sin año: anio nulo', () => pm.expect(r.anio).to.be.null);",
+                  "pm.collectionVariables.set('totalContratos', r.totalContratos);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-fuente-financiacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-fuente-financiacion"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.2 Por estado con suscripción en el año",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Trae los 6 estados en el orden del ciclo de vida, sin ANULADO', () => pm.expect(r.estados.map(e => e.estado)).to.eql(",
+                  "    ['EN_TRAMITE', 'SUSCRITO', 'EN_EJECUCION', 'SUSPENDIDO', 'TERMINADO', 'LIQUIDADO']));",
+                  "pm.test('El total es la suma de los estados', () => pm.expect(r.estados.reduce((s, e) => s + e.cantidad, 0)).to.eql(r.total));",
+                  "pm.test('Devuelve el rango pedido', () => pm.expect(r.suscripcionHasta).to.eql(pm.collectionVariables.get('anio') + '-12-31'));",
+                  "pm.test('Sin suscripción no hay contratos en trámite', () => pm.expect(r.estados[0].cantidad).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-estado?suscripcionDesde={{anio}}-01-01&suscripcionHasta={{anio}}-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-estado"
+              ],
+              "query": [
+                {
+                  "key": "suscripcionDesde",
+                  "value": "{{anio}}-01-01"
+                },
+                {
+                  "key": "suscripcionHasta",
+                  "value": "{{anio}}-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.3 Por proyecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Los proyectos más los contratos sin proyecto suman el total', () => {",
+                  "    pm.expect(r.proyectos.reduce((s, p) => s + p.cantidad, 0) + r.sinProyecto).to.eql(r.totalContratos);",
+                  "});",
+                  "pm.test('Solo proyectos con contratos, de más a menos', () => {",
+                  "    r.proyectos.forEach((p, i) => {",
+                  "        pm.expect(p.cantidad).to.be.above(0);",
+                  "        if (i > 0) { pm.expect(p.cantidad).to.be.at.most(r.proyectos[i - 1].cantidad); }",
+                  "    });",
+                  "});",
+                  "const id = Number(pm.collectionVariables.get('proyectoId'));",
+                  "const fila = r.proyectos.find(p => p.id === id);",
+                  "pm.collectionVariables.set('contratosDelProyecto', fila ? fila.cantidad : 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-proyecto",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-proyecto"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.4 De un proyecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Es el proyecto pedido', () => pm.expect(r.id).to.eql(Number(pm.collectionVariables.get('proyectoId'))));",
+                  "pm.test('Coincide con el conteo por proyecto (0 si no tiene contratos)', () =>",
+                  "    pm.expect(r.cantidad).to.eql(Number(pm.collectionVariables.get('contratosDelProyecto'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-proyecto/{{proyectoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-proyecto",
+                "{{proyectoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.5 De un proyecto que no existe: 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-proyecto/999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-proyecto",
+                "999999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.6 Por terminación pactada en el año",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Devuelve el rango y la cantidad', () => {",
+                  "    pm.expect(r.desde).to.eql(pm.collectionVariables.get('anio') + '-01-01');",
+                  "    pm.expect(r.cantidad).to.be.within(0, Number(pm.collectionVariables.get('totalContratos')));",
+                  "});",
+                  "pm.test('Trae la lista de contratos, sin anulados y ordenada por la fecha', () => {",
+                  "    const r = pm.response.json();",
+                  "    pm.expect(r.contratos.length).to.eql(r.cantidad);",
+                  "    r.contratos.forEach((c, i) => {",
+                  "        pm.expect(c.estado).to.not.eql('ANULADO');",
+                  "        pm.expect(c.numero).to.match(/^\\d+\\.\\d+-\\d+\\.\\d+\\/\\d{3,}$/);",
+                  "        pm.expect(c.fecha >= r.desde && c.fecha <= r.hasta).to.be.true;",
+                  "        if (i > 0) { pm.expect(c.fecha >= r.contratos[i - 1].fecha).to.be.true; }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-terminacion-pactada?desde={{anio}}-01-01&hasta={{anio}}-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-terminacion-pactada"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{anio}}-01-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{anio}}-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.7 Por terminación en el año",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cantidad entre 0 y el total', () => pm.expect(pm.response.json().cantidad)",
+                  "    .to.be.within(0, Number(pm.collectionVariables.get('totalContratos'))));",
+                  "pm.test('Trae la lista de contratos, sin anulados y ordenada por la fecha', () => {",
+                  "    const r = pm.response.json();",
+                  "    pm.expect(r.contratos.length).to.eql(r.cantidad);",
+                  "    r.contratos.forEach((c, i) => {",
+                  "        pm.expect(c.estado).to.not.eql('ANULADO');",
+                  "        pm.expect(c.numero).to.match(/^\\d+\\.\\d+-\\d+\\.\\d+\\/\\d{3,}$/);",
+                  "        pm.expect(c.fecha >= r.desde && c.fecha <= r.hasta).to.be.true;",
+                  "        if (i > 0) { pm.expect(c.fecha >= r.contratos[i - 1].fecha).to.be.true; }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-terminacion?desde={{anio}}-01-01&hasta={{anio}}-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-terminacion"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{anio}}-01-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{anio}}-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.8 Rango invertido: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "const r = pm.response.json();",
+                  "pm.test('El mensaje lo explica', () => pm.expect(r.mensaje).to.include('no puede ser anterior a la fecha desde'));",
+                  "pm.test('El error va en el campo hasta', () => pm.expect(r.errores.hasta).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-terminacion?desde={{anio}}-03-01&hasta={{anio}}-02-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-terminacion"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{anio}}-03-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{anio}}-02-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.9 Rango de suscripción invertido: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('El error va en suscripcionHasta', () => pm.expect(pm.response.json().errores.suscripcionHasta).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-estado?suscripcionDesde={{anio}}-03-01&suscripcionHasta={{anio}}-02-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-estado"
+              ],
+              "query": [
+                {
+                  "key": "suscripcionDesde",
+                  "value": "{{anio}}-03-01"
+                },
+                {
+                  "key": "suscripcionHasta",
+                  "value": "{{anio}}-02-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.10 Sin la fecha hasta: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-terminacion-pactada?desde={{anio}}-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-terminacion-pactada"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{anio}}-01-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.11 Fecha con otro formato: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-terminacion-pactada?desde=01/01/{{anio}}&hasta={{anio}}-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-terminacion-pactada"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "01/01/{{anio}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{anio}}-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.12 Por fuente de financiación en el año",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Devuelve el año pedido', () => pm.expect(r.anio).to.eql(Number(pm.collectionVariables.get('anio'))));",
+                  "pm.test('No cuenta más que todos los años', () => pm.expect(r.totalContratos).to.be.at.most(Number(pm.collectionVariables.get('totalContratos'))));",
+                  "pm.test('Las fuentes más los contratos sin fuente suman el total', () =>",
+                  "    pm.expect(r.fuentes.reduce((s, f) => s + f.cantidad, 0) + r.sinFuente).to.eql(r.totalContratos));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-fuente-financiacion?anio={{anio}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-fuente-financiacion"
+              ],
+              "query": [
+                {
+                  "key": "anio",
+                  "value": "{{anio}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "1.13 Año fuera de rango: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-proyecto?anio=1999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-proyecto"
+              ],
+              "query": [
+                {
+                  "key": "anio",
+                  "value": "1999"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 ABOGADO",
+      "item": [
+        {
+          "name": "2.1 El abogado ve todos los contratos por fuente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cuenta los contratos de todos (sin anulados), no solo los suyos', () =>",
+                  "    pm.expect(pm.response.json().totalContratos).to.eql(Number(pm.collectionVariables.get('totalContratos'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-fuente-financiacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-fuente-financiacion"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.2 El abogado consulta por terminación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-terminacion?desde={{anio}}-01-01&hasta={{anio}}-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-terminacion"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "{{anio}}-01-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{anio}}-12-31"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 VICERRECTOR y sin token",
+      "item": [
+        {
+          "name": "3.1 El vicerrector ve todos los contratos por proyecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cuenta todos los contratos', () =>",
+                  "    pm.expect(pm.response.json().totalContratos).to.eql(Number(pm.collectionVariables.get('totalContratos'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-proyecto",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-proyecto"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVicerrector}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.2 El vicerrector consulta por estado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-estado?suscripcionDesde={{anio}}-01-01&suscripcionHasta={{anio}}-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-estado"
+              ],
+              "query": [
+                {
+                  "key": "suscripcionDesde",
+                  "value": "{{anio}}-01-01"
+                },
+                {
+                  "key": "suscripcionHasta",
+                  "value": "{{anio}}-12-31"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenVicerrector}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.3 Sin token: 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estadisticas/contratos/por-fuente-financiacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "contratos",
+                "por-fuente-financiacion"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "99 Limpieza",
+      "item": [
+        {
+          "name": "9.1 Inactivar el usuario ABOGADO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioAbogadoId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioAbogadoId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "9.2 Inactivar el usuario VICERRECTOR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioVicerrectorId}}/estado?activo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioVicerrectorId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "activo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
