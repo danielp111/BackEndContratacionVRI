@@ -1,5 +1,7 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
+import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -38,6 +40,20 @@ public class ControlAccesoContratos {
             if (!abogadoId.equals(responsableId)) {
                 throw new AccesoDenegadoException("Un abogado solo puede tener contratos a su nombre: el responsable debe ser"
                         + " su propio registro de abogado (id " + abogadoId + ")");
+            }
+        });
+    }
+
+    /**
+     * 403 si un abogado cambia la fecha de terminación o la terminación pactada: las registra solo el
+     * ADMIN. Reenviarlas sin cambios (el PUT es el formulario completo) sí se permite.
+     */
+    public void verificarFechasDeTerminacion(ContratoEntity actual, LocalDate terminacion, LocalDate terminacionPactada) {
+        abogado().ifPresent(abogadoId -> {
+            if (!Objects.equals(actual.getFechaTerminacion(), terminacion)
+                    || !Objects.equals(actual.getFechaTerminacionPactada(), terminacionPactada)) {
+                throw new AccesoDenegadoException("La fecha de terminación y la terminación pactada del contrato "
+                        + actual.getNumero() + " solo las registra el administrador");
             }
         });
     }

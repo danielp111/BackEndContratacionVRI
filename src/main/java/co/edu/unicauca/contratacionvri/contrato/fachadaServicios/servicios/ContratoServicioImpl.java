@@ -213,6 +213,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     public ContratoDTORespuesta actualizar(Long id, ContratoActualizarDTOPeticion peticion) {
         ContratoEntity contrato = buscarBloqueado(id);
         acceso.verificarResponsable(peticion.getResponsableId());
+        acceso.verificarFechasDeTerminacion(contrato, peticion.getFechaTerminacion(), peticion.getFechaTerminacionPactada());
         validarNoAnulado(contrato);
         suspensiones.verificarNoSuspendido(contrato);
         if (peticion.getTipoContratoId() != null && !peticion.getTipoContratoId().equals(contrato.getTipoContrato().getId())) {
