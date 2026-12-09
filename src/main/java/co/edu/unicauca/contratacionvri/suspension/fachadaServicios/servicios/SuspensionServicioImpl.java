@@ -44,7 +44,7 @@ public class SuspensionServicioImpl implements ISuspensionServicio {
     public List<SuspensionDTORespuesta> listar(Long contratoId) {
         soporte.contrato(contratoId);
         return repositorio.findByContratoIdOrderByFechaInicioDesc(contratoId).stream()
-                .map(VerificadorSuspension::aRespuesta).toList();
+                .map(verificador::aRespuesta).toList();
     }
 
     @Override
@@ -56,8 +56,8 @@ public class SuspensionServicioImpl implements ISuspensionServicio {
         SuspensionContratoEntity s = new SuspensionContratoEntity(contrato);
         asignar(s, peticion);
         repositorio.saveAndFlush(s);
-        verificador.sincronizar(contrato, VerificadorSuspension.hoy(), null);
-        return VerificadorSuspension.aRespuesta(s);
+        verificador.sincronizar(contrato, verificador.hoy(), null);
+        return verificador.aRespuesta(s);
     }
 
     @Override
@@ -69,8 +69,8 @@ public class SuspensionServicioImpl implements ISuspensionServicio {
         validarPeriodo(contrato, peticion, suspensionId);
         asignar(s, peticion);
         repositorio.saveAndFlush(s);
-        verificador.sincronizar(contrato, VerificadorSuspension.hoy(), s.getEstadoAnterior());
-        return VerificadorSuspension.aRespuesta(s);
+        verificador.sincronizar(contrato, verificador.hoy(), s.getEstadoAnterior());
+        return verificador.aRespuesta(s);
     }
 
     @Override
@@ -82,7 +82,7 @@ public class SuspensionServicioImpl implements ISuspensionServicio {
         EstadoContrato anterior = s.getEstadoAnterior();
         repositorio.delete(s);
         repositorio.flush();
-        verificador.sincronizar(contrato, VerificadorSuspension.hoy(), anterior);
+        verificador.sincronizar(contrato, verificador.hoy(), anterior);
     }
 
     @Override
@@ -102,10 +102,12 @@ public class SuspensionServicioImpl implements ISuspensionServicio {
 
     // ------------------------------------------------------------------ reglas
 
-    /** Solo un contrato en ejecución (con inicio, sin terminación) o ya suspendido. */
-    private static void validarEnEjecucion(ContratoEntity c) {
-        boolean enEjecucion = c.getFechaInicio() != null && c.getFechaTerminacion() == null && c.getFechaActaFinal() == null;
-        if (!enEjecucion) {
+    /**
+     * Solo un contrato en ejecución según las fechas que ya llegaron (o ya suspendido, que también lo
+     * está): con inicio y sin terminación, o con una terminación que aún no llega.
+     */
+    private void validarEnEjecucion(ContratoEntity c) {
+        if (c.estadoSegunFechas(verificador.hoy()) != EstadoContrato.EN_EJECUCION) {
             throw new ReglaNegocioException("Solo se puede suspender un contrato en ejecución; el contrato "
                     + c.getNumero() + " está " + c.getEstado());
         }
@@ -123,6 +125,10 @@ public class SuspensionServicioImpl implements ISuspensionServicio {
         if (p.getFechaInicio().isBefore(c.getFechaInicio())) {
             throw new ReglaNegocioException("La suspensión no puede empezar (" + p.getFechaInicio()
                     + ") antes del inicio del contrato " + c.getNumero() + " (" + c.getFechaInicio() + ")");
+        }
+        if (c.getFechaTerminacion() != null && !p.getFechaFin().isBefore(c.getFechaTerminacion())) {
+            throw new ReglaNegocioException("La suspensión debe terminar antes de la fecha de terminación del contrato "
+                    + c.getNumero() + " (" + c.getFechaTerminacion() + "); termina el " + p.getFechaFin());
         }
         List<SuspensionContratoEntity> cruces = repositorio.buscarCruces(c.getId(), p.getFechaInicio(), p.getFechaFin(), excluirId);
         if (!cruces.isEmpty()) {

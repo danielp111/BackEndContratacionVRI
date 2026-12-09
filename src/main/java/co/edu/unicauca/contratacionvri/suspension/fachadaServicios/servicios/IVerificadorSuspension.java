@@ -4,6 +4,7 @@ import java.time.LocalDate;
 
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.EstadoContrato;
+import co.edu.unicauca.contratacionvri.suspension.accesoADatos.modelos.SuspensionContratoEntity;
 import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.DTORespuesta.SuspensionDTORespuesta;
 
 /**
@@ -28,6 +29,12 @@ public interface IVerificadorSuspension {
      *                 el de una suspensión que se acaba de borrar); puede ser nulo
      */
     boolean sincronizar(ContratoEntity contrato, LocalDate fecha, EstadoContrato respaldo);
+
+    /** Hoy, según el reloj del negocio (hora de Colombia; fijo en las pruebas). */
+    LocalDate hoy();
+
+    /** La suspensión en la forma de la API; {@code vigente} según hoy. */
+    SuspensionDTORespuesta aRespuesta(SuspensionContratoEntity suspension);
 
     /** La suspensión que cubre la fecha de hoy, o nulo. Para el detalle del contrato. */
     SuspensionDTORespuesta suspensionVigente(Long contratoId);

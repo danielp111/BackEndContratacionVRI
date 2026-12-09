@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
+import co.edu.unicauca.contratacionvri.RelojPruebas;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -29,11 +29,11 @@ import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.servicios.ISu
 /**
  * Suspensiones del contrato: validación del periodo, paso a SUSPENDIDO y regreso al estado anterior,
  * bloqueo del contrato, su detalle y sus pagos durante la suspensión, y el otrosí permitido. Las
- * fechas van alrededor de hoy (el bloqueo mira la fecha real); el contrato empieza el 12 de enero.
+ * fechas van alrededor de hoy (el sistema usa el reloj fijo de RelojPruebas); el contrato empieza el 12 de enero.
  */
 class SuspensionContratoTest extends ContratoPruebaBase {
 
-    private static final LocalDate HOY = LocalDate.now(ZoneId.of("America/Bogota"));
+    private static final LocalDate HOY = RelojPruebas.HOY;
 
     @Autowired
     private ISuspensionServicio servicio;

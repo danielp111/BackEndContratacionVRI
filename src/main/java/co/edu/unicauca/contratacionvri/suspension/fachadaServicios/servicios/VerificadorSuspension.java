@@ -1,7 +1,7 @@
 package co.edu.unicauca.contratacionvri.suspension.fachadaServicios.servicios;
 
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -25,12 +25,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class VerificadorSuspension implements IVerificadorSuspension {
 
-    static final ZoneId ZONA = ZoneId.of("America/Bogota");
-
     private final SuspensionContratoRepositorio repositorio;
+    private final Clock reloj;
 
-    static LocalDate hoy() {
-        return LocalDate.now(ZONA);
+    @Override
+    public LocalDate hoy() {
+        return LocalDate.now(reloj);
     }
 
     @Override
@@ -64,7 +64,7 @@ public class VerificadorSuspension implements IVerificadorSuspension {
             return false;
         }
         if (contrato.estaSuspendido()) {
-            contrato.reanudar(estadoAnterior(contrato, respaldo));
+            contrato.reanudar(estadoAnterior(contrato, respaldo), fecha);
             return true;
         }
         return false;
@@ -78,7 +78,7 @@ public class VerificadorSuspension implements IVerificadorSuspension {
 
     @Override
     public SuspensionDTORespuesta suspensionVigente(Long contratoId) {
-        return repositorio.buscarQueCubre(contratoId, hoy()).map(VerificadorSuspension::aRespuesta).orElse(null);
+        return repositorio.buscarQueCubre(contratoId, hoy()).map(this::aRespuesta).orElse(null);
     }
 
     @Override
@@ -108,7 +108,8 @@ public class VerificadorSuspension implements IVerificadorSuspension {
         }
     }
 
-    static SuspensionDTORespuesta aRespuesta(SuspensionContratoEntity s) {
+    @Override
+    public SuspensionDTORespuesta aRespuesta(SuspensionContratoEntity s) {
         return new SuspensionDTORespuesta(s.getId(), s.getContrato().getId(), s.getFechaInicio(), s.getFechaFin(),
                 ChronoUnit.DAYS.between(s.getFechaInicio(), s.getFechaFin()) + 1, s.getMotivo(), s.getEstadoAnterior(),
                 s.cubre(hoy()), s.getCreadoEn(), s.getCreadoPor());

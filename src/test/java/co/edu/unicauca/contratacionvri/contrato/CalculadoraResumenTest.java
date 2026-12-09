@@ -75,8 +75,10 @@ class CalculadoraResumenTest {
         // Las adiciones en tiempo alargan el plazo: 25 de 125.
         assertThat(CalculadoraResumen.calcular(c, totales(0, 25, 0, 0), LocalDate.of(2026, 3, 25)).getAvanceFisicoProgramado()).isEqualTo(d("20.00"));
 
+        // Con fecha de terminación es 100 desde ese día; antes sigue contando los días.
         c.setFechaTerminacion(LocalDate.of(2026, 4, 1));
-        assertThat(CalculadoraResumen.calcular(c, Totales.VACIOS, LocalDate.of(2026, 3, 2)).getAvanceFisicoProgramado()).isEqualTo(d("100.00"));
+        assertThat(CalculadoraResumen.calcular(c, Totales.VACIOS, LocalDate.of(2026, 4, 1)).getAvanceFisicoProgramado()).isEqualTo(d("100.00"));
+        assertThat(CalculadoraResumen.calcular(c, Totales.VACIOS, LocalDate.of(2026, 3, 2)).getAvanceFisicoProgramado()).isEqualTo(d("2.00"));
 
         ContratoEntity sinInicio = contrato(10_000_000, 100, null);
         assertThat(CalculadoraResumen.calcular(sinInicio, Totales.VACIOS, INICIO).getAvanceFisicoProgramado()).isEqualTo(d("0.00"));
@@ -95,8 +97,8 @@ class CalculadoraResumenTest {
         assertThat(CalculadoraResumen.calcularAlCorte(c, Totales.VACIOS, corte).getAvancePresupuestalProgramado()).isEqualTo(d("25.00"));
         // Terminado hasta el corte (incluido el mismo día): 100.
         assertThat(CalculadoraResumen.calcularAlCorte(c, Totales.VACIOS, LocalDate.of(2026, 4, 1)).getAvanceFisicoProgramado()).isEqualTo(d("100.00"));
-        // El resumen a hoy no cambia: con terminación registrada es 100.
-        assertThat(CalculadoraResumen.calcular(c, Totales.VACIOS, corte).getAvanceFisicoProgramado()).isEqualTo(d("100.00"));
+        // A hoy es igual: una terminación futura todavía no cuenta.
+        assertThat(CalculadoraResumen.calcular(c, Totales.VACIOS, corte).getAvanceFisicoProgramado()).isEqualTo(d("25.00"));
     }
 
     @Test

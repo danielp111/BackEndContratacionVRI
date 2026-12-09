@@ -27,20 +27,16 @@ public final class CalculadoraResumen {
         public static final Totales VACIOS = new Totales(BigDecimal.ZERO, 0, BigDecimal.ZERO, 0);
     }
 
-    /** Resumen a hoy, con todo lo registrado (expediente y listados). */
-    public static ResumenContratoDTORespuesta calcular(ContratoEntity c, Totales t, LocalDate hoy) {
-        return calcular(c, t, hoy, false);
-    }
-
     /**
      * Resumen a una fecha de corte (reporte SIRECI): los totales ya deben traer solo pagos y adiciones
-     * hasta el corte, y una terminación posterior al corte no cuenta (el avance programado no es 100).
+     * hasta el corte. Es el mismo cálculo que a hoy: una terminación posterior a la fecha no cuenta.
      */
     public static ResumenContratoDTORespuesta calcularAlCorte(ContratoEntity c, Totales t, LocalDate corte) {
-        return calcular(c, t, corte, true);
+        return calcular(c, t, corte);
     }
 
-    private static ResumenContratoDTORespuesta calcular(ContratoEntity c, Totales t, LocalDate hoy, boolean alCorte) {
+    /** Resumen a hoy, con todo lo registrado (expediente y listados). */
+    public static ResumenContratoDTORespuesta calcular(ContratoEntity c, Totales t, LocalDate hoy) {
         ResumenContratoDTORespuesta r = new ResumenContratoDTORespuesta();
         BigDecimal valorInicial = c.getValorInicial();
         BigDecimal anticipo = c.getPresupuesto().getValorAnticipo() == null ? BigDecimal.ZERO : c.getPresupuesto().getValorAnticipo();
@@ -75,8 +71,9 @@ public final class CalculadoraResumen {
             }
         }
 
+        // Una terminación que aún no llega (posterior a hoy o al corte) no pone el avance programado en 100.
         LocalDate terminacion = c.getFechaTerminacion();
-        if (alCorte && terminacion != null && terminacion.isAfter(hoy)) {
+        if (terminacion != null && terminacion.isAfter(hoy)) {
             terminacion = null;
         }
         BigDecimal programado = avanceProgramado(c.getFechaInicio(), terminacion, plazoTotal, hoy);

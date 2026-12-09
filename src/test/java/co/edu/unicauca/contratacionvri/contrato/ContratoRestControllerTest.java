@@ -398,7 +398,7 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.estado").value("ANULADO"))
                     .andExpect(jsonPath("$.motivoAnulacion").value("El contratista desistió"))
-                    .andExpect(jsonPath("$.fechaAnulacion").value(LocalDate.now(ZoneId.of("America/Bogota")).toString()));
+                    .andExpect(jsonPath("$.fechaAnulacion").value(co.edu.unicauca.contratacionvri.RelojPruebas.HOY.toString()));
 
             enviar("PUT", URL + "/" + id, minimo()).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("El contrato 6.1-17.13/001 está anulado y no se puede modificar"));

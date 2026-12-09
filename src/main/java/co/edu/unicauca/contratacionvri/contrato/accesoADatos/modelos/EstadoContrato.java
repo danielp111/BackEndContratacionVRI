@@ -2,7 +2,8 @@ package co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos;
 
 /**
  * Estado del contrato. Lo calcula el sistema a partir de las fechas (ver
- * {@link ContratoEntity#recalcularEstado()}); solo ANULADO (acción explícita) y SUSPENDIDO (periodo de suspensión) no salen de las fechas.
+ * {@link ContratoEntity#recalcularEstado(java.time.LocalDate)}): cada estado empieza el día de su fecha, no
+ * cuando se registra. Solo ANULADO (acción explícita) y SUSPENDIDO (periodo de suspensión) no salen de las fechas.
  */
 public enum EstadoContrato {
     /** Tiene número pero aún no se ha suscrito. */

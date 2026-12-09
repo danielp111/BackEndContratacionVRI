@@ -1,8 +1,8 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -65,7 +65,6 @@ import co.edu.unicauca.contratacionvri.tipocontrato.fachadaServicios.servicios.I
 @Transactional(readOnly = true)
 public class ContratoServicioImpl implements IContratoServicio {
 
-    private static final ZoneId ZONA = ZoneId.of("America/Bogota");
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ISO_LOCAL_DATE;
     /** Código mnemónico del ítem "No pactados" del catálogo TIPO_ANTICIPO. */
     private static final String ANTICIPO_NO_PACTADO = "NO_PACTADO";
@@ -93,6 +92,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     private final ContratoDetalleSoporte soporte;
     private final ControlAccesoContratos acceso;
     private final IVerificadorSuspension suspensiones;
+    private final Clock reloj;
     private final int aniosAtras;
 
     public ContratoServicioImpl(ContratoRepositorio repositorio, ContratoObservacionRepositorio observacionRepositorio,
@@ -104,7 +104,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                                 SeguimientoServicio seguimientoServicio, DocumentoPresupuestalServicio documentoServicio,
                                 UnspscPolizaServicio unspscServicio, PagoRepositorio pagoRepositorio,
                                 ResumenContratoServicio resumenServicio, ContratoDetalleSoporte soporte,
-                                ControlAccesoContratos acceso, IVerificadorSuspension suspensiones,
+                                ControlAccesoContratos acceso, IVerificadorSuspension suspensiones, Clock reloj,
                                 @Value("${vri.contrato.anios-atras:1}") int aniosAtras) {
         this.repositorio = repositorio;
         this.observacionRepositorio = observacionRepositorio;
@@ -126,6 +126,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         this.soporte = soporte;
         this.acceso = acceso;
         this.suspensiones = suspensiones;
+        this.reloj = reloj;
         this.aniosAtras = aniosAtras;
     }
 
@@ -144,7 +145,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                 new ReglaNegocioException("El tipo de contrato con id " + peticion.getTipoContratoId() + " no existe"));
         ContratoEntity contrato = new ContratoEntity(tipo, tipo.getSerie(), peticion.getAnio());
         asignarDatos(contrato, peticion);
-        contrato.recalcularEstado();
+        contrato.recalcularEstado(hoy());
 
         NumeroContrato numero = numeracion.generarNumero(tipo.getId(), peticion.getAnio());
         contrato.asignarConsecutivo(numero.consecutivo());
@@ -154,6 +155,26 @@ public class ContratoServicioImpl implements IContratoServicio {
     @Override
     public ContratoDTORespuesta consultarPorId(Long id) {
         return aRespuesta(buscarPorId(id));
+    }
+
+    @Override
+    @Transactional
+    public int actualizarEstadosPorFecha(LocalDate hoy) {
+        List<Long> ids = repositorio.buscarConEstadoAtrasado(hoy,
+                List.of(EstadoContrato.ANULADO, EstadoContrato.SUSPENDIDO),
+                EstadoContrato.LIQUIDADO,
+                List.of(EstadoContrato.TERMINADO, EstadoContrato.LIQUIDADO),
+                List.of(EstadoContrato.EN_TRAMITE, EstadoContrato.SUSCRITO),
+                EstadoContrato.EN_TRAMITE);
+        int cambiados = 0;
+        for (Long id : ids) {
+            // Bloquea la fila: un PUT o un cierre simultáneo no se pisa con la tarea.
+            ContratoEntity contrato = repositorio.bloquear(id).orElse(null);
+            if (contrato != null && contrato.recalcularEstado(hoy)) {
+                cambiados++;
+            }
+        }
+        return cambiados;
     }
 
     @Override
@@ -205,7 +226,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         asignarDatos(contrato, peticion);
         suspensiones.validarTerminacion(contrato);
         validarPagosParaActaFinal(contrato);
-        contrato.recalcularEstado();
+        contrato.recalcularEstado(hoy());
         repositorio.save(contrato);
         soporte.validarSaldo(contrato);
         return aRespuesta(contrato);
@@ -223,7 +244,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         validarFechas(contrato);
         suspensiones.validarTerminacion(contrato);
         validarPagosParaActaFinal(contrato);
-        contrato.recalcularEstado();
+        contrato.recalcularEstado(hoy());
         return aRespuesta(repositorio.save(contrato));
     }
 
@@ -236,7 +257,7 @@ public class ContratoServicioImpl implements IContratoServicio {
             throw new ReglaNegocioException("Solo se puede anular un contrato en trámite; el contrato "
                     + contrato.getNumero() + " está " + contrato.getEstado());
         }
-        contrato.anular(Textos.limpiar(motivo), LocalDate.now(ZONA));
+        contrato.anular(Textos.limpiar(motivo), hoy());
         return aRespuesta(repositorio.save(contrato));
     }
 
@@ -435,8 +456,12 @@ public class ContratoServicioImpl implements IContratoServicio {
         }
     }
 
+    private LocalDate hoy() {
+        return LocalDate.now(reloj);
+    }
+
     private void validarAnioDeCreacion(Integer anio) {
-        int actual = LocalDate.now(ZONA).getYear();
+        int actual = hoy().getYear();
         int desde = actual - aniosAtras;
         if (anio < desde || anio > actual) {
             throw new ReglaNegocioException(desde == actual

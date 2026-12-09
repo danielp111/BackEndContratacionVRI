@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
@@ -48,6 +49,12 @@ public interface IContratoServicio {
 
     /** Solo un contrato en trámite. Irreversible: el número no se reutiliza. */
     ContratoDTORespuesta anular(Long id, String motivo);
+
+    /**
+     * Tarea diaria: pasa al estado que corresponde a los contratos cuya fecha (suscripción, inicio,
+     * terminación o acta final) llegó. No toca anulados ni suspendidos. Devuelve cuántos cambiaron.
+     */
+    int actualizarEstadosPorFecha(LocalDate hoy);
 
     /** Campos del contrato que admiten observaciones. */
     List<CampoContratoDTORespuesta> listarCampos();
