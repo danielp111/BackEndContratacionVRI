@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Date;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.annotation.Import;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -76,6 +77,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@link #comoUsuario} o use {@link #anonimo()}.
  */
 @SpringBootTest
+@Import(RelojPruebas.class)
 public abstract class PruebaIntegracionBase {
 
     /** Correo del ADMIN con el que corren las pruebas. */

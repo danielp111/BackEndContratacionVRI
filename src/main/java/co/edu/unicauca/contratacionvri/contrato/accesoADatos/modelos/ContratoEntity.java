@@ -201,24 +201,38 @@ public class ContratoEntity extends EntidadAuditable {
     }
 
     /**
-     * Recalcula el estado a partir de las fechas. Un contrato anulado queda anulado, y uno suspendido
-     * sigue suspendido: ese estado lo quita el dominio de suspensiones al terminar el periodo.
+     * Recalcula el estado a partir de las fechas que ya llegaron: una fecha registrada a futuro (p. ej. la
+     * terminación el 20 de diciembre) cuenta desde ese día, y hasta entonces el contrato sigue en el
+     * estado anterior; la tarea diaria lo cambia cuando llega. Un contrato anulado queda anulado, y uno
+     * suspendido sigue suspendido: ese estado lo quita el dominio de suspensiones al terminar el periodo.
+     *
+     * @return verdadero si el estado cambió
      */
-    public void recalcularEstado() {
+    public boolean recalcularEstado(LocalDate hoy) {
         if (estaAnulado() || estaSuspendido()) {
-            return;
+            return false;
         }
-        if (fechaActaFinal != null) {
-            estado = EstadoContrato.LIQUIDADO;
-        } else if (fechaTerminacion != null) {
-            estado = EstadoContrato.TERMINADO;
-        } else if (fechaInicio != null) {
-            estado = EstadoContrato.EN_EJECUCION;
-        } else if (fechaSuscripcion != null) {
-            estado = EstadoContrato.SUSCRITO;
-        } else {
-            estado = EstadoContrato.EN_TRAMITE;
+        EstadoContrato antes = estado;
+        estado = estadoSegunFechas(hoy);
+        return estado != antes;
+    }
+
+    /** El estado que dicen las fechas que ya llegaron (sin mirar anulación ni suspensiones). */
+    public EstadoContrato estadoSegunFechas(LocalDate hoy) {
+        if (llego(fechaActaFinal, hoy)) {
+            return EstadoContrato.LIQUIDADO;
+        } else if (llego(fechaTerminacion, hoy)) {
+            return EstadoContrato.TERMINADO;
+        } else if (llego(fechaInicio, hoy)) {
+            return EstadoContrato.EN_EJECUCION;
+        } else if (llego(fechaSuscripcion, hoy)) {
+            return EstadoContrato.SUSCRITO;
         }
+        return EstadoContrato.EN_TRAMITE;
+    }
+
+    private static boolean llego(LocalDate fecha, LocalDate hoy) {
+        return fecha != null && !fecha.isAfter(hoy);
     }
 
     /** Suspende el contrato y devuelve el estado que tenía, para restaurarlo al terminar la suspensión. */
@@ -229,19 +243,15 @@ public class ContratoEntity extends EntidadAuditable {
     }
 
     /**
-     * Termina la suspensión: vuelve al estado anterior o, si no se conoce, al que dicen las fechas
-     * (durante la suspensión no cambian, así que coinciden).
+     * Termina la suspensión: vuelve al estado anterior (o, si no se conoce, a EN_EJECUCION) y luego al
+     * que dicen las fechas de hoy, por si en la suspensión llegó alguna (durante ella no se registran).
      */
-    public void reanudar(EstadoContrato anterior) {
+    public void reanudar(EstadoContrato anterior, LocalDate hoy) {
         if (!estaSuspendido()) {
             return;
         }
-        if (anterior != null && anterior != EstadoContrato.SUSPENDIDO) {
-            this.estado = anterior;
-        } else {
-            this.estado = EstadoContrato.EN_EJECUCION;
-            recalcularEstado();
-        }
+        this.estado = anterior != null && anterior != EstadoContrato.SUSPENDIDO ? anterior : EstadoContrato.EN_EJECUCION;
+        recalcularEstado(hoy);
     }
 
     /** Anula el contrato. El servicio valida antes que esté en trámite. */

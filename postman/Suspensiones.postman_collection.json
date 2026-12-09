@@ -1490,6 +1490,66 @@
             "header": [],
             "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones/{{suspensionFutura}}"
           }
+        },
+        {
+          "name": "2.16 Una terminación futura se acepta, pero el contrato sigue EN_EJECUCION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Guarda la terminación', () => pm.expect(r.fechaTerminacion).to.eql(pm.collectionVariables.get('d25')));",
+                  "pm.test('Sigue EN_EJECUCION hasta ese día', () => pm.expect(r.estado).to.eql('EN_EJECUCION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cierre",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaTerminacion\": \"{{d25}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.17 Con terminación futura, la suspensión debe terminar antes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include('debe terminar antes de la fecha de terminación'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaInicio\": \"{{d20}}\",\n  \"fechaFin\": \"{{d25}}\",\n  \"motivo\": \"Cierre temporal del laboratorio\"\n}"
+            }
+          }
         }
       ]
     },

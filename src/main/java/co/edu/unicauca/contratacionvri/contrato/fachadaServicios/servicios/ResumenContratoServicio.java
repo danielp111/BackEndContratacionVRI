@@ -1,8 +1,8 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -25,10 +25,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ResumenContratoServicio {
 
-    private static final ZoneId ZONA = ZoneId.of("America/Bogota");
-
     private final ModificacionRepositorio modificacionRepositorio;
     private final PagoRepositorio pagoRepositorio;
+    private final Clock reloj;
 
     public ResumenContratoDTORespuesta resumen(ContratoEntity contrato) {
         if (contrato.getId() == null) {
@@ -80,7 +79,7 @@ public class ResumenContratoServicio {
         return mapa;
     }
 
-    private static LocalDate hoy() {
-        return LocalDate.now(ZONA);
+    private LocalDate hoy() {
+        return LocalDate.now(reloj);
     }
 }

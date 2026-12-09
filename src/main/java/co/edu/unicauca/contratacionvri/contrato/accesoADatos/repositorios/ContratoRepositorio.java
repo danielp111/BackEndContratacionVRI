@@ -70,6 +70,27 @@ public interface ContratoRepositorio extends JpaRepository<ContratoEntity, Long>
                                           @Param("corte") LocalDate corte,
                                           @Param("anulado") EstadoContrato anulado);
 
+    /**
+     * Ids de los contratos cuyo estado guardado se quedó atrás de una fecha que ya llegó (una
+     * suscripción, un inicio, una terminación o un acta final registrados a futuro). No toca los
+     * anulados ni los suspendidos: la tarea diaria los pone al día con recalcularEstado.
+     */
+    @Query("""
+            SELECT c.id FROM ContratoEntity c
+            WHERE c.estado NOT IN :excluidos
+              AND ((c.fechaActaFinal IS NOT NULL AND c.fechaActaFinal <= :hoy AND c.estado <> :liquidado)
+                OR (c.fechaTerminacion IS NOT NULL AND c.fechaTerminacion <= :hoy AND c.estado NOT IN :desdeTerminado)
+                OR (c.fechaInicio IS NOT NULL AND c.fechaInicio <= :hoy AND c.estado IN :antesDeEjecucion)
+                OR (c.fechaSuscripcion IS NOT NULL AND c.fechaSuscripcion <= :hoy AND c.estado = :enTramite))
+            ORDER BY c.id
+            """)
+    List<Long> buscarConEstadoAtrasado(@Param("hoy") LocalDate hoy,
+                                       @Param("excluidos") List<EstadoContrato> excluidos,
+                                       @Param("liquidado") EstadoContrato liquidado,
+                                       @Param("desdeTerminado") List<EstadoContrato> desdeTerminado,
+                                       @Param("antesDeEjecucion") List<EstadoContrato> antesDeEjecucion,
+                                       @Param("enTramite") EstadoContrato enTramite);
+
     boolean existsByTipoContratoId(Long tipoContratoId);
 
     boolean existsBySerieId(Long serieId);
