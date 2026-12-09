@@ -52,7 +52,9 @@ public interface IContratoServicio {
 
     /**
      * Tarea diaria: pasa al estado que corresponde a los contratos cuya fecha (suscripción, inicio,
-     * terminación o acta final) llegó. No toca anulados ni suspendidos. Devuelve cuántos cambiaron.
+     * terminación o acta final) llegó, y devuelve al suyo a los que quedaron adelantados (guardados con
+     * la regla anterior, p. ej. TERMINADO con la terminación por llegar). No toca anulados ni
+     * suspendidos. Devuelve cuántos cambiaron.
      */
     int actualizarEstadosPorFecha(LocalDate hoy);
 

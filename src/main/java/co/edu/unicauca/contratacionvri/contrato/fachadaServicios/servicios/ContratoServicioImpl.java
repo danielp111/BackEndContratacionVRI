@@ -160,7 +160,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     @Override
     @Transactional
     public int actualizarEstadosPorFecha(LocalDate hoy) {
-        List<Long> ids = repositorio.buscarConEstadoAtrasado(hoy,
+        List<Long> ids = repositorio.buscarConEstadoPorRevisar(hoy,
                 List.of(EstadoContrato.ANULADO, EstadoContrato.SUSPENDIDO),
                 EstadoContrato.LIQUIDADO,
                 List.of(EstadoContrato.TERMINADO, EstadoContrato.LIQUIDADO),

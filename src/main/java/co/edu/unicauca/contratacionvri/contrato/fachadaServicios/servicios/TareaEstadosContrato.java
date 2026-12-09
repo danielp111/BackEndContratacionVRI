@@ -48,7 +48,7 @@ public class TareaEstadosContrato {
             int suspendidos = suspensiones.sincronizarEstados(hoy);
             int porFecha = contratos.actualizarEstadosPorFecha(hoy);
             if (suspendidos + porFecha > 0) {
-                log.info("Estados de contratos al {}: {} por suspensiones y {} por fechas que llegaron", hoy, suspendidos, porFecha);
+                log.info("Estados de contratos al {}: {} por suspensiones y {} por sus fechas", hoy, suspendidos, porFecha);
             }
         } catch (RuntimeException e) {
             log.error("No se pudo poner al día el estado de los contratos", e);
