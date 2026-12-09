@@ -134,6 +134,7 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 ### Límites
 - Objeto y observaciones: máximo 390 caracteres.
 - Saldo y valor inicial no negativos. Porcentajes entre 0 y 100.
+- **Tope del 50 % del valor inicial** (valor sin IVA + IVA), que bloquea (400): el valor del anticipo ("Anticipo" o "Pago anticipado") y el de **cada** adición en valor (VALOR o VALOR_TIEMPO) no pueden superarlo; el 50 % exacto se permite. Se valida al registrar o editar el anticipo (en el contrato) o la adición, y al cambiar el valor sin IVA o el IVA (el valor inicial no puede bajar del doble del anticipo ni de la mayor adición en valor). La regla común es `ContratoDetalleSoporte.noSuperaLaMitad`. La **suma** de las adiciones por encima del 50 % sigue siendo solo un aviso (ver "Avisos").
 - Valores en pesos **enteros, sin centavos**: valor sin IVA, IVA, valor del anticipo, valor del CDP y del RP, valor de la adición y valor del pago (`@Digits(integer = 16, fraction = 0)`; con centavos, 400 con el error en el campo). `1500000.00` se acepta porque Jackson quita los ceros decimales. Las columnas siguen en `DECIMAL(18,2)`; los calculados que salen de divisiones (valor diario, días ejecutados, avances) conservan 2 decimales.
 - Fecha de suscripción dentro del año de la vigencia.
 - Los campos de lista solo aceptan valores activos del catálogo.
@@ -399,7 +400,7 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 | dependencia_solicitante_id | BIGINT | FK `dependencia` |
 | naturaleza_gasto | CHAR(3) | I o SPI |
 | tipo_anticipo_id | BIGINT | FK `catalogo_item` (TIPO_ANTICIPO) |
-| valor_anticipo | DECIMAL(18,2) | 0 si "No pactados" (código `NO_PACTADO`); en otro caso mayor que 0 y no mayor que el valor inicial. Sin tipo de anticipo no admite valor |
+| valor_anticipo | DECIMAL(18,2) | 0 si "No pactados" (código `NO_PACTADO`); en otro caso mayor que 0 y no mayor que el 50 % del valor inicial. Sin tipo de anticipo no admite valor |
 | fecha_certificacion_pago | DATE | La llena el ADMIN (cierre) |
 
 - Se crea vacía junto con el contrato (PK = `contrato_id`, `@MapsId`) y viaja dentro del contrato en la API (`presupuesto`).
@@ -444,7 +445,7 @@ Todas tienen `id BIGINT` PK y `contrato_id BIGINT` FK `contrato`.
 | `contrato_rp` | numero_rp VARCHAR(40), valor DECIMAL(18,2), fecha DATE | Igual que el CDP. La suscripción exige al menos un CDP y el inicio al menos un RP; no se borra el único si el contrato ya está suscrito (CDP) o tiene inicio (RP). CDP y RP comparten la clase `DocumentoPresupuestalEntity` (`@MappedSuperclass`) |
 | `contrato_unspsc` | codigo_unspsc VARCHAR(10) | 8 dígitos (se quitan los espacios). Único por contrato. La suscripción exige al menos uno; no se quita el único de un contrato suscrito. No se corrige: se quita y se agrega |
 | `contrato_seguimiento` | rol VARCHAR(15) (SUPERVISOR, INTERVENTOR), tercero_id BIGINT FK `tercero`, desde DATE, hasta DATE | Debe cuadrar con el tipo de seguimiento; `hasta` nulo = vigente. Supervisor: persona natural; interventor: natural o jurídica. Dos periodos del mismo rol no se cruzan (409): para cambiar de supervisor se cierra el actual (`PATCH /cerrar`) y se agrega el nuevo. Con el contrato suscrito, `desde` no es anterior a la suscripción |
-| `modificacion` | tipo_adicion_id BIGINT FK `catalogo_item` (TIPO_ADICION), valor DECIMAL(18,2), dias INT, fecha DATE, documento VARCHAR(200), observacion VARCHAR(390) | Solo en contratos suscritos; fecha no anterior a la suscripción. VALOR exige valor y no lleva días; TIEMPO exige días y no lleva valor; VALOR_TIEMPO exige los dos; SIN_ADICION no se registra |
+| `modificacion` | tipo_adicion_id BIGINT FK `catalogo_item` (TIPO_ADICION), valor DECIMAL(18,2), dias INT, fecha DATE, documento VARCHAR(200), observacion VARCHAR(390) | Solo en contratos suscritos; fecha no anterior a la suscripción. VALOR exige valor y no lleva días; TIEMPO exige días y no lleva valor; VALOR_TIEMPO exige los dos; SIN_ADICION no se registra. El valor de cada adición no supera el 50 % del valor inicial |
 | `pago` | numero SMALLINT, valor DECIMAL(18,2), fecha DATE, registrado_por BIGINT FK `usuario` | El número lo asigna el sistema, consecutivo desde 1 y único por contrato; sin límite. Solo con fecha de inicio, y la fecha del pago entre el inicio y el fin de la ejecución: la fecha de terminación o, si no hay, la terminación estimada (inicio + plazo total − 1, con las adiciones en tiempo). Con el plazo cumplido no se registran pagos posteriores; si se amplió el plazo, primero va la adición en tiempo. Solo el **último** pago se corrige o se borra; con acta final, un pago pactado no se borra. `registrado_por` = el usuario autenticado. Solo ADMIN |
 | `poliza` | numero VARCHAR(40), aseguradora_id BIGINT FK `catalogo_item` (ASEGURADORA), vigencia_hasta DATE | Número en mayúsculas y único por contrato |
 

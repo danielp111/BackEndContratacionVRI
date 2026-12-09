@@ -1653,6 +1653,35 @@
           }
         },
         {
+          "name": "4.2b Una adición en valor no supera el 50 % del valor inicial",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include(\"no puede superar el 50 % del valor inicial\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/modificaciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoAdicionId\": {{adicionValorId}},\n  \"valor\": 999999999,\n  \"fecha\": \"{{anio}}-05-01\"\n}"
+            }
+          }
+        },
+        {
           "name": "4.3 Adición en valor y en tiempo",
           "event": [
             {

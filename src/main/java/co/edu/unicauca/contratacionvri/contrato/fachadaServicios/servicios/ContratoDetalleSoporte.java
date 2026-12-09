@@ -12,6 +12,7 @@ import co.edu.unicauca.contratacionvri.comun.utilidades.Textos;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ContratoCdpRepositorio;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ContratoRepositorio;
+import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ModificacionRepositorio;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ResumenContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
@@ -28,6 +29,7 @@ public class ContratoDetalleSoporte {
     private final ContratoRepositorio contratoRepositorio;
     private final ResumenContratoServicio resumenServicio;
     private final ContratoCdpRepositorio cdpRepositorio;
+    private final ModificacionRepositorio modificacionRepositorio;
     private final ControlAccesoContratos acceso;
     private final IVerificadorSuspension suspensiones;
 
@@ -70,6 +72,38 @@ public class ContratoDetalleSoporte {
                     + r.getSaldo().toPlainString() + "): el valor final es " + r.getValorFinal().toPlainString()
                     + ", los pagos suman " + r.getPagosAcumulados().toPlainString() + " y el anticipo es "
                     + r.getValorAnticipo().toPlainString());
+        }
+    }
+
+    /**
+     * Tope del anticipo y de cada adición en valor: no superan el 50 % del valor inicial del contrato
+     * (valor sin IVA + IVA). Sin valor o sin valor inicial no hay nada que comparar.
+     */
+    public static void noSuperaLaMitad(BigDecimal valor, BigDecimal valorInicial, String que) {
+        if (valor == null || valorInicial == null) {
+            return;
+        }
+        BigDecimal tope = valorInicial.multiply(MITAD);
+        if (valor.compareTo(tope) > 0) {
+            throw new ReglaNegocioException("El valor " + que + " (" + dinero(valor) + ") no puede superar el 50 % "
+                    + "del valor inicial del contrato (" + dinero(tope) + " de " + dinero(valorInicial) + ")");
+        }
+    }
+
+    /**
+     * Al cambiar el valor sin IVA o el IVA, ninguna adición en valor ya registrada puede quedar por
+     * encima del 50 % del nuevo valor inicial (el anticipo se valida al asignar el presupuesto).
+     */
+    public void validarAdicionesContraValorInicial(ContratoEntity contrato) {
+        BigDecimal inicial = contrato.getValorInicial();
+        if (inicial == null || contrato.getId() == null) {
+            return;
+        }
+        BigDecimal mayor = modificacionRepositorio.mayorValor(contrato.getId());
+        if (mayor != null && mayor.compareTo(inicial.multiply(MITAD)) > 0) {
+            throw new ReglaNegocioException("El valor inicial del contrato (" + dinero(inicial) + ") no puede quedar por "
+                    + "debajo del doble de su mayor adición en valor (" + dinero(mayor) + "): cada adición en valor "
+                    + "no puede superar el 50 % del valor inicial");
         }
     }
 
@@ -122,7 +156,7 @@ public class ContratoDetalleSoporte {
     }
 
     static String dinero(BigDecimal valor) {
-        return valor == null ? "0" : valor.toPlainString();
+        return valor == null ? "0" : valor.stripTrailingZeros().toPlainString();
     }
 
     private ContratoEntity noSuspendido(ContratoEntity c) {

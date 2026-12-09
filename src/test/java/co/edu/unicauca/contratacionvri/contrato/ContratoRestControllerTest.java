@@ -253,7 +253,7 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
         }
 
         @Test
-        void elAnticipoNoPactadoValeCeroYLosDemasExigenUnValorQueNoSupereElInicial() throws Exception {
+        void elAnticipoNoPactadoValeCeroYLosDemasExigenUnValorQueNoSupereLaMitadDelInicial() throws Exception {
             long id = crearContratoId(minimo());
             Map<String, Object> p = completo();
             presupuestoDe(p).put("valorAnticipo", 5);
@@ -269,9 +269,22 @@ class ContratoRestControllerTest extends ContratoPruebaBase {
             enviar("PUT", URL + "/" + id, p).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.mensaje").value("El anticipo '1 ANTICIPO' exige su valor"));
 
-            presupuestoDe(p).put("valorAnticipo", 10000001);
+            // Tope: el 50 % del valor inicial (10.000.000 sin IVA + 0 de IVA).
+            presupuestoDe(p).put("valorAnticipo", 5000001);
             enviar("PUT", URL + "/" + id, p).andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.mensaje").value(containsString("no puede superar el valor inicial")));
+                    .andExpect(jsonPath("$.mensaje").value("El valor del anticipo (5000001) no puede superar el 50 % "
+                            + "del valor inicial del contrato (5000000 de 10000000)"));
+            presupuestoDe(p).put("valorAnticipo", 5000000);
+            enviar("PUT", URL + "/" + id, p).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.presupuesto.porcentajeAnticipo").value(50.0));
+            // Con el anticipo registrado, bajar el valor del contrato tampoco puede dejarlo por encima del 50 %.
+            p.put("valorSinIva", 9000000);
+            enviar("PUT", URL + "/" + id, p).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString("no puede superar el 50 % del valor inicial")));
+            p.put("iva", 1000000);
+            enviar("PUT", URL + "/" + id, p).andExpect(status().isOk());
+            p.put("valorSinIva", 10000000);
+            p.put("iva", 0);
 
             presupuestoDe(p).put("valorAnticipo", 2500000);
             enviar("PUT", URL + "/" + id, p).andExpect(status().isOk())
