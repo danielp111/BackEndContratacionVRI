@@ -22,7 +22,8 @@ public enum CodigoError {
     METODO_NO_PERMITIDO("GC-0009", "Método HTTP no permitido para esta ruta"),
     TIPO_CONTENIDO_NO_SOPORTADO("GC-0010", "Tipo de contenido no soportado"),
     NO_AUTENTICADO("GC-0011", "Debe iniciar sesión con su cuenta institucional"),
-    ACCESO_DENEGADO("GC-0012", "No tiene permiso para esta operación");
+    ACCESO_DENEGADO("GC-0012", "No tiene permiso para esta operación"),
+    CONTRATO_SUSPENDIDO("GC-0013", "El contrato está suspendido y no se puede modificar");
 
     private final String codigo;
     private final String descripcion;

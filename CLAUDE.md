@@ -79,10 +79,11 @@ Cómo está hecho (paquete `seguridad` y `configuracion/ConfiguracionSeguridad`)
 
 ## Ciclo de vida del contrato
 
-Estados: `EN_TRAMITE` → `SUSCRITO` → `EN_EJECUCION` → `TERMINADO` → `LIQUIDADO`, y `ANULADO` para un número asignado que no se usó.
+Estados: `EN_TRAMITE` → `SUSCRITO` → `EN_EJECUCION` → `TERMINADO` → `LIQUIDADO`; `SUSPENDIDO` mientras una suspensión cubre la fecha de hoy (sale de EN_EJECUCION y vuelve a él), y `ANULADO` para un número asignado que no se usó.
 
 - El estado se guarda en `contrato.estado`, pero nadie lo escribe: el sistema lo recalcula al guardar a partir de las fechas (`ContratoEntity.recalcularEstado()`). Sin suscripción = EN_TRAMITE; con suscripción = SUSCRITO; con inicio = EN_EJECUCION; con terminación = TERMINADO; con acta final = LIQUIDADO.
 - ANULADO es la única acción explícita (`PATCH /api/contratos/{id}/anular` con motivo, solo ADMIN): solo desde EN_TRAMITE, irreversible, el contrato queda de solo lectura (no admite cambios ni observaciones nuevas) y su número no se reutiliza.
+- **SUSPENDIDO** (dominio `suspension`, tabla `suspension_contrato`): cuando la fecha de hoy entra en el periodo de una suspensión, el contrato pasa a SUSPENDIDO y la suspensión guarda su `estado_anterior`; al terminar el periodo vuelve a ese estado. Lo hacen la tarea diaria `TareaSuspensiones` (00:05 hora de Colombia y al arrancar) y cada cambio de una suspensión. `recalcularEstado()` no toca un contrato suspendido. Mientras dura, el contrato no admite cambios (ver "Suspensiones" en las reglas).
 - Mientras está EN_TRAMITE el contrato se guarda incompleto. Registrar la fecha de suscripción exige: clase, contratista, ordenador, tipo de seguimiento, valor sin IVA, IVA, plazo, rubro, fuente de financiación, tipo de anticipo, dependencia solicitante, al menos un CDP y al menos un código UNSPSC (el 400 dice cuáles faltan). Registrar la fecha de inicio exige al menos un RP. No se borra el único CDP ni el único código UNSPSC de un contrato suscrito, ni el único RP de uno con fecha de inicio.
 - El abogado lo lleva desde el número hasta el acta de inicio (`PUT /api/contratos/{id}`); el administrador financiero (ADMIN) registra el cierre (`PATCH /{id}/cierre`: terminación, acta final y certificación de pago). La fecha de terminación la pueden registrar los dos (el abogado, con el `PUT`).
 - Desde la suscripción, el contrato entra al reporte SIRECI y se reporta cada periodo mientras esté vivo, incluso en años siguientes. El reporte F5.2 se genera por mes (ver `reporte_sireci_contrato`).
@@ -137,7 +138,14 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 - Los campos de lista solo aceptan valores activos del catálogo.
 - Avisar (sin bloquear) si un contratista tiene más de un contrato en el año: posible fraccionamiento.
 
-## Entidades que gestiona el sistema (27 tablas, en MySQL)
+### Suspensiones
+- Solo se suspende un contrato en ejecución (con fecha de inicio, sin terminación ni acta final); crear, editar o borrar una suspensión exige lo mismo (un contrato ya suspendido lo cumple).
+- Fin ≥ inicio; el inicio no es anterior al del contrato; las suspensiones de un contrato no se cruzan (409). Se pueden registrar con fecha pasada, pero no sobre pagos ya registrados (400): en la suspensión la ejecución está detenida. Por lo mismo, un pago no puede tener fecha dentro de una suspensión, aunque ya haya terminado.
+- La fecha de terminación (en el `PUT` o en el cierre) no puede caer dentro de una suspensión ni antes de que termine una (400): primero se acorta o se borra la suspensión.
+- **Bloqueo**: con el contrato SUSPENDIDO, el servicio rechaza con **409 `GC-0013`** (`ContratoSuspendidoException`) el `PUT` del contrato (incluye el presupuesto), el cierre, `contrato_sireci` y crear, editar o borrar CDP, RP, UNSPSC, pólizas, seguimiento y pagos. Se permiten el **otrosí** (modificaciones: formaliza los ajustes de la suspensión, como ampliar el plazo), las propias suspensiones (para corregirlas o terminarlas antes), las observaciones del ADMIN y toda lectura.
+- La verificación la da `IVerificadorSuspension` (dominio `suspension`), que usan `ContratoDetalleSoporte` (`contratoEditable` y `contratoBloqueado` la aplican; `contratoBloqueadoAunSuspendido` no, para el otrosí y las suspensiones), `ContratoServicioImpl`, `PagoServicio` y `ContratoSireciServicioImpl`. Mira las fechas de las suspensiones, no solo el estado guardado: el bloqueo empieza y termina el día exacto aunque la tarea diaria no haya corrido, y de paso pone el estado al día.
+
+## Entidades que gestiona el sistema (28 tablas, en MySQL)
 
 Convenciones del modelo:
 - Llaves primarias `id BIGINT AUTO_INCREMENT`, salvo donde se indica otra.
@@ -348,7 +356,7 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 | anio | SMALLINT | Año de la vigencia, entre 2000 y 2100. Al crear: año actual o hasta `vri.contrato.anios-atras` anteriores (por defecto 1). No cambia después de crear |
 | consecutivo | INT | Lo asigna `generarNumero` al crear. No cambia. **Único junto con serie y año** (`uk_contrato_numero`) |
 | tipo_contrato_id | BIGINT | FK `tipo_contrato`, activo al crear. No cambia (el número depende de su serie) |
-| estado | VARCHAR(20) | EN_TRAMITE, SUSCRITO, EN_EJECUCION, TERMINADO, LIQUIDADO, ANULADO. Lo calcula el sistema (ver "Ciclo de vida") |
+| estado | VARCHAR(20) | EN_TRAMITE, SUSCRITO, EN_EJECUCION, SUSPENDIDO, TERMINADO, LIQUIDADO, ANULADO. Lo calcula el sistema (ver "Ciclo de vida") |
 | responsable_id | BIGINT | FK `abogado`, obligatorio. `IAbogadoServicio.obtenerAbogadoValido(id, actual)` |
 | clase_contrato_id | BIGINT | FK `clase_contrato` |
 | otra_clase | VARCHAR(150) | Obligatoria solo si la clase es 30 OTROS (`esOtros()`); vacía en cualquier otra |
@@ -439,9 +447,22 @@ Todas tienen `id BIGINT` PK y `contrato_id BIGINT` FK `contrato`.
 | `poliza` | numero VARCHAR(40), aseguradora_id BIGINT FK `catalogo_item` (ASEGURADORA), vigencia_hasta DATE | Número en mayúsculas y único por contrato |
 
 - Las filas se pueden borrar para corregir errores (CDP, RP, UNSPSC, pólizas, modificaciones y el último pago); la auditoría (fase 3) dejará la traza. Los periodos de seguimiento no se borran: se cierran.
-- Un contrato anulado no admite cambios en su detalle (400); se puede leer.
+- Un contrato anulado no admite cambios en su detalle (400); se puede leer. Uno suspendido tampoco (409), salvo las modificaciones (otrosí).
 - **Bloqueo**: pagos, modificaciones y los cambios del contrato (`PUT`, cierre) bloquean la fila del contrato (`ContratoRepositorio.bloquear`, `SELECT … FOR UPDATE` sobre una fila que existe). Así dos pagos simultáneos no reciben el mismo número ni dejan el saldo negativo. Probado con pagos simultáneos en H2 y en MySQL.
-- **CHECK de los enums**: Hibernate crea un CHECK con los valores de cada enum al crear la tabla y, con `ddl-auto=update`, no lo actualiza si el enum crece. Agregar un valor a un enum guardado exige actualizar o quitar su CHECK en las bases existentes. `db/migracion-manual/2026-11-27-contrato-detalle.sql` quita el de `contrato_observacion.campo` (`CampoContrato` ganó los campos del detalle); ya se aplicó a la base de desarrollo.
+- **CHECK de los enums**: Hibernate crea un CHECK con los valores de cada enum al crear la tabla y, con `ddl-auto=update`, no lo actualiza si el enum crece. Agregar un valor a un enum guardado exige actualizar o quitar su CHECK en las bases existentes. `db/migracion-manual/2026-11-27-contrato-detalle.sql` quita el de `contrato_observacion.campo` (`CampoContrato` ganó los campos del detalle); ya se aplicó a la base de desarrollo. `db/migracion-manual/2026-12-08-estado-suspendido.sql` quita el de `contrato.estado` (`EstadoContrato` ganó SUSPENDIDO); ya se aplicó a la base de desarrollo.
+
+**`suspension_contrato`**: periodos en que el contrato está suspendido (dominio `suspension`, N:1 con contrato).
+
+| Campo | Tipo | Llave / regla |
+|---|---|---|
+| id | BIGINT | PK |
+| contrato_id | BIGINT | FK `contrato` |
+| fecha_inicio | DATE | Obligatoria, no anterior al inicio del contrato |
+| fecha_fin | DATE | Obligatoria, ≥ fecha_inicio. Ambas fechas se incluyen en el periodo |
+| motivo | VARCHAR(390) | Opcional |
+| estado_anterior | VARCHAR(20) | Estado del contrato al empezar la suspensión; lo llena el sistema. Vacía mientras no ha empezado |
+
+Quién y cuándo la registró: `creado_por` y `creado_en`. Reglas en "Suspensiones".
 
 ### 5. Expediente, reportes y auditoría
 
@@ -512,6 +533,7 @@ La carga inicial desde el Excel debe limpiar: CDP, RP y UNSPSC con varios valore
 - Si los convenios usan el mismo sistema y flujo.
 - Si el sistema asigna el número automáticamente.
 - Cómo distinguir avance programado del real (hoy usan la misma fórmula).
+- Si los días de suspensión deben descontarse del avance físico programado: hoy cuentan los días de calendario desde el inicio, también los suspendidos (normalmente el otrosí amplía el plazo y eso corrige el porcentaje).
 - Confirmar que el SIRECI F5.2 es mensual (el diccionario dice mensual y la columna F del formulario cuenta meses; el sistema lo genera por mes).
 - Formato del número de contratos de años anteriores en la columna A: el sistema usa el prefijo `AN25-`, pero el formulario de la VRI trae los de 2024 sin prefijo y los de 2022 con sufijo ("6.1-31.5/412-2022").
 - Nombre completo de los rubros 9011141 y 9011044001: en el Excel ambos dicen "Servicios prestados a Empresas y", que parece truncado.
@@ -520,7 +542,7 @@ La carga inicial desde el Excel debe limpiar: CDP, RP y UNSPSC con varios valore
 
 ## Estructura del código
 
-Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `usuario`, `catalogo` (tablas `catalogo` y `catalogo_item`), `dependencia`, `tercero`, `proyecto`, `tipocontrato` (series documentales, tipos de contrato y consecutivos), `clasecontrato` (clases SIRECI), `rubro` (rubros presupuestales), `ordenador` (ordenadores del gasto) `contrato` (contrato, presupuesto y observaciones) y `reportesireci` (`contrato_sireci`, `reporte_sireci_contrato` y el Excel del F5.2). Además, `seguridad` (inicio de sesión y usuario autenticado; ver "Autenticación y autorización"). Cada dominio tiene tres capas:
+Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `usuario`, `catalogo` (tablas `catalogo` y `catalogo_item`), `dependencia`, `tercero`, `proyecto`, `tipocontrato` (series documentales, tipos de contrato y consecutivos), `clasecontrato` (clases SIRECI), `rubro` (rubros presupuestales), `ordenador` (ordenadores del gasto) `contrato` (contrato, presupuesto y observaciones), `suspension` (suspensiones del contrato y el estado SUSPENDIDO) y `reportesireci` (`contrato_sireci`, `reporte_sireci_contrato` y el Excel del F5.2). Además, `seguridad` (inicio de sesión y usuario autenticado; ver "Autenticación y autorización"). Cada dominio tiene tres capas:
 
 ```
 <dominio>/
@@ -535,7 +557,7 @@ Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `
 ```
 
 - Mapeo entidad ↔ DTO con ModelMapper (`configuracion/ConfiguracionModelMapper`, coincidencia estricta).
-- Errores: `excepciones/ControladorExcepciones` devuelve siempre `ErrorRespuesta` (codigoError, mensaje, codigoHttp, url, metodo, fecha, errores por campo). Lanzar `EntidadNoExisteException` (404), `EntidadYaExisteException` (409) o `ReglaNegocioException` (400) desde los servicios.
+- Errores: `excepciones/ControladorExcepciones` devuelve siempre `ErrorRespuesta` (codigoError, mensaje, codigoHttp, url, metodo, fecha, errores por campo). Lanzar `EntidadNoExisteException` (404), `EntidadYaExisteException` (409), `ReglaNegocioException` (400) o `ContratoSuspendidoException` (409, `GC-0013`) desde los servicios.
 - Las entidades de negocio extienden `comun/accesoADatos/EntidadAuditable`, que trae `creado_en/por` y `actualizado_en/por` llenados por JPA Auditing (`configuracion/ConfiguracionAuditoria`); `*_por` es el id del usuario autenticado (nulo fuera de una petición, p. ej. en la carga inicial).
 - Relaciones entre dominios: el DTOPeticion recibe el id (`usuarioId`, `dependenciaId`…); el servicio la valida con el método `obtener…Valido` del servicio del otro dominio (existe, está activa, pertenece al catálogo correcto) y la asigna. ModelMapper no copia relaciones: en el TypeMap de la petición se hacen `skip` de los setters de relación. Al actualizar, solo se exige que esté activo un valor que cambia.
 - Textos: Jackson normaliza todo texto al leer el JSON, antes de `@Valid` (`configuracion/ConfiguracionJackson`): recorta, colapsa espacios horizontales repetidos y convierte `""` en `null`; en los números quita los ceros decimales (`1500000.00` → `1500000`). Cada servicio termina la limpieza con `comun/utilidades/Textos` (correos en minúsculas; documentos y códigos en mayúsculas). Los nombres que se muestran al usuario y en reportes (dependencias, tipos de contrato, clases SIRECI, rubros, terceros, proyectos) se guardan tal como se escriben, con tildes; la collation evita duplicados por mayúsculas o tildes.
@@ -551,9 +573,10 @@ Paquete raíz `co.edu.unicauca.contratacionvri`. Dominios actuales: `abogado`, `
 - Detalle del contrato (`ContratoDetalleRestController`, bajo `/api/contratos/{id}`): `/cdp` y `/rp` (GET, POST, PUT y DELETE `/{filaId}`), `/unspsc` (GET, POST, DELETE), `/polizas` (GET, POST, PUT, DELETE), `/seguimientos` (GET, POST, PUT `/{filaId}`, PATCH `/{filaId}/cerrar` con `{"hasta"}`), `/modificaciones` (GET, POST, PUT, DELETE), `/pagos` (GET, POST sin número, PUT y DELETE solo del último) y `GET /resumen` (solo los calculados). `GET /api/contratos/{id}` trae el bloque `resumen`; las filas de los listados traen `valorFinal`, `saldo`, `avanceFisicoReal` y `avancePresupuestalReal`. Borrar responde 204.
 - Observaciones: `GET /api/contratos/campos`, `POST /api/contratos/{id}/observaciones` con `{"campo", "texto"}`, `GET /api/contratos/{id}/observaciones?campo=&resuelta=` (la más reciente primero), `PATCH /{id}/observaciones/{obsId}/resolver` con `{"respuesta"}` opcional y `GET /{id}/observaciones/conteo` (`total`, `pendientes` y `porCampo` en el orden del formulario). `GET /api/contratos/observaciones-pendientes/por-tipo` (pantalla de inicio): por tipo de contrato, `tipoContratoId`, `tipoContratoNombre`, `serieCodigo`, `pendientes` y `contratos` con pendientes; solo los tipos con alguna, más pendientes primero; al abogado, solo las de sus contratos.
 - Reporte SIRECI F5.2: `POST /api/reportes-sireci/{anio}/{mes}` genera (o regenera el último) y responde el periodo con `contratos` y `advertencias`; `GET /api/reportes-sireci` (periodos generados, el más reciente primero); `GET /api/reportes-sireci/{anio}/{mes}` (el periodo con sus `filas`); `GET /api/reportes-sireci/{anio}/{mes}/excel` (descarga `SIRECI-F5.2-AAAA-MM.xlsx`). Un periodo sin generar (o sin contratos) da 404. Generar: solo ADMIN; consultar y descargar: ADMIN y VICERRECTOR (un abogado no, porque trae todos los contratos). `GET/PUT /api/contratos/{id}/sireci` con `{"observacionesSireci", "vecesReportadoPrevias"}`.
+- Suspensiones: `GET/POST /api/contratos/{id}/suspensiones` (la más reciente primero) y `PUT/DELETE /api/contratos/{id}/suspensiones/{suspensionId}` con `{"fechaInicio", "fechaFin", "motivo"}`; la respuesta trae `dias`, `estadoAnterior`, `vigente`, `registradaEn` y `registradaPor`. Leer: todos los roles; escribir: ADMIN y el abogado responsable. `GET /api/contratos/{id}` trae `suspensionVigente` (nulo si no hay). `TareaSuspensiones` se apaga con `vri.suspension.tarea.habilitada=false` (así en las pruebas, que llaman `ISuspensionServicio.sincronizarEstados(fecha)`).
 - Ordenadores del gasto: `GET /api/ordenadores-gasto?vigenteEn=AAAA-MM-DD&texto=&activo=` (`vigenteEn` para los selectores del contrato: periodos activos que cubren esa fecha; `texto` = nombre, cédula o cargo), `GET/PUT /api/ordenadores-gasto/{id}`, `POST /api/ordenadores-gasto`, `PATCH /{id}/cerrar` con `{"fechaHasta": ...}` y `PATCH /{id}/estado`.
 - Catálogos: `GET /api/catalogos?activo=`, `GET/PUT /api/catalogos/{codigo}` (un código distinto en el cuerpo da 400), `POST /api/catalogos` y `PATCH /{codigo}/estado`. Ítems: `GET /api/catalogos/{codigo}/items?activo=true` (selectores), `GET/PUT /api/catalogos/{codigo}/items/{id}` (un ítem de otro catálogo da 404; un código distinto en el cuerpo da 400), `POST /api/catalogos/{codigo}/items` y `PATCH /{id}/estado`. Ya no existe `/api/catalogo-items`.
-- Errores HTTP: 400 (validación o regla de negocio), 401 (sin token o token inválido), 403 (sin permiso), 404 (no existe), 409 (duplicado), 415 (cuerpo que no es `application/json`).
+- Errores HTTP: 400 (validación o regla de negocio), 401 (sin token o token inválido), 403 (sin permiso), 404 (no existe), 409 (duplicado, o contrato suspendido con `GC-0013`), 415 (cuerpo que no es `application/json`).
 - CORS (`configuracion/ConfiguracionCors`): `/api/**` acepta peticiones de los orígenes de `vri.cors.origenes-permitidos` (variable `CORS_ORIGENES`, por defecto `http://localhost:4200`, el `ng serve` del frontend; varios separados por coma). Métodos GET, POST, PUT, PATCH, DELETE y OPTIONS; encabezados `Content-Type`, `Authorization` y `Accept`; expone `Location`; sin credenciales (el token irá en `Authorization`, no en cookies). Otro origen recibe 403 en el preflight. La propiedad se repite en `src/test/resources/application.properties`.
 - No hay borrado físico de maestros: se usa `PATCH /{id}/estado?activo=`.
 - MySQL local: `docker compose up -d` (MySQL 8.4 en el puerto 3306, base `contratacion_vri`). Las pruebas usan H2 en memoria y no necesitan Docker.

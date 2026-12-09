@@ -25,6 +25,9 @@ public interface PagoRepositorio extends JpaRepository<PagoEntity, Long> {
 
     long countByContratoId(Long contratoId);
 
+    /** Pagos del contrato con fecha en el periodo (ambos extremos incluidos), en orden de número. */
+    List<PagoEntity> findByContratoIdAndFechaBetweenOrderByNumeroAsc(Long contratoId, LocalDate desde, LocalDate hasta);
+
     /** Filas [contratoId, suma de valores, cantidad] de los contratos dados. */
     @Query("""
             SELECT p.contrato.id, SUM(p.valor), COUNT(p) FROM PagoEntity p

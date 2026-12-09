@@ -18,7 +18,8 @@ import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegoc
 import lombok.RequiredArgsConstructor;
 
 /**
- * Adiciones del contrato. Solo en contratos suscritos. Tocan el valor final, así que bloquean la
+ * Adiciones del contrato (el otrosí). Solo en contratos suscritos. Se admiten con el contrato
+ * suspendido: el otrosí formaliza los ajustes, incluidos los de la suspensión (p. ej. ampliar el plazo). Tocan el valor final, así que bloquean la
  * fila del contrato y no pueden dejar el saldo negativo (al reducir o borrar una adición ya pagada).
  */
 @Service
@@ -37,7 +38,7 @@ public class ModificacionServicio {
 
     @Transactional
     public ModificacionDTORespuesta crear(Long contratoId, ModificacionDTOPeticion p) {
-        ContratoEntity contrato = soporte.contratoBloqueado(contratoId);
+        ContratoEntity contrato = soporte.contratoBloqueadoAunSuspendido(contratoId);
         ModificacionEntity m = new ModificacionEntity(contrato);
         asignar(contrato, m, p);
         repositorio.save(m);
@@ -46,7 +47,7 @@ public class ModificacionServicio {
 
     @Transactional
     public ModificacionDTORespuesta actualizar(Long contratoId, Long id, ModificacionDTOPeticion p) {
-        ContratoEntity contrato = soporte.contratoBloqueado(contratoId);
+        ContratoEntity contrato = soporte.contratoBloqueadoAunSuspendido(contratoId);
         ModificacionEntity m = buscar(contratoId, id);
         asignar(contrato, m, p);
         repositorio.save(m);
@@ -56,7 +57,7 @@ public class ModificacionServicio {
 
     @Transactional
     public void eliminar(Long contratoId, Long id) {
-        ContratoEntity contrato = soporte.contratoBloqueado(contratoId);
+        ContratoEntity contrato = soporte.contratoBloqueadoAunSuspendido(contratoId);
         repositorio.delete(buscar(contratoId, id));
         repositorio.flush();
         soporte.validarSaldo(contrato);

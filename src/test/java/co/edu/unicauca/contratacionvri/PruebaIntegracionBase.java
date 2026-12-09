@@ -50,6 +50,7 @@ import co.edu.unicauca.contratacionvri.reportesireci.accesoADatos.repositorios.R
 import co.edu.unicauca.contratacionvri.rubro.accesoADatos.modelos.RubroEntity;
 import co.edu.unicauca.contratacionvri.seguridad.ConfiguracionTokens;
 import co.edu.unicauca.contratacionvri.rubro.accesoADatos.repositorios.RubroRepositorio;
+import co.edu.unicauca.contratacionvri.suspension.accesoADatos.repositorios.SuspensionContratoRepositorio;
 import co.edu.unicauca.contratacionvri.tercero.accesoADatos.modelos.PersonaJuridicaEntity;
 import co.edu.unicauca.contratacionvri.tercero.accesoADatos.repositorios.TerceroRepositorio;
 import co.edu.unicauca.contratacionvri.tipocontrato.accesoADatos.modelos.ConsecutivoEntity;
@@ -111,6 +112,9 @@ public abstract class PruebaIntegracionBase {
 
     @Autowired
     protected PagoRepositorio pagoRepositorio;
+
+    @Autowired
+    protected SuspensionContratoRepositorio suspensionRepositorioBase;
 
     @Autowired
     protected ModificacionRepositorio modificacionRepositorio;
@@ -186,6 +190,7 @@ public abstract class PruebaIntegracionBase {
         reporteSireciRepositorio.deleteAll();
         contratoSireciRepositorio.deleteAll();
         observacionRepositorio.deleteAll();
+        suspensionRepositorioBase.deleteAll();
         pagoRepositorio.deleteAll();
         modificacionRepositorio.deleteAll();
         seguimientoRepositorio.deleteAll();

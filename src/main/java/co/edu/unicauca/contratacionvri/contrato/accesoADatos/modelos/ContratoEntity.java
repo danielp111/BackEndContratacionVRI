@@ -196,9 +196,16 @@ public class ContratoEntity extends EntidadAuditable {
         return estado == EstadoContrato.ANULADO;
     }
 
-    /** Recalcula el estado a partir de las fechas. Un contrato anulado queda anulado. */
+    public boolean estaSuspendido() {
+        return estado == EstadoContrato.SUSPENDIDO;
+    }
+
+    /**
+     * Recalcula el estado a partir de las fechas. Un contrato anulado queda anulado, y uno suspendido
+     * sigue suspendido: ese estado lo quita el dominio de suspensiones al terminar el periodo.
+     */
     public void recalcularEstado() {
-        if (estaAnulado()) {
+        if (estaAnulado() || estaSuspendido()) {
             return;
         }
         if (fechaActaFinal != null) {
@@ -211,6 +218,29 @@ public class ContratoEntity extends EntidadAuditable {
             estado = EstadoContrato.SUSCRITO;
         } else {
             estado = EstadoContrato.EN_TRAMITE;
+        }
+    }
+
+    /** Suspende el contrato y devuelve el estado que tenía, para restaurarlo al terminar la suspensión. */
+    public EstadoContrato suspender() {
+        EstadoContrato anterior = estado;
+        this.estado = EstadoContrato.SUSPENDIDO;
+        return anterior;
+    }
+
+    /**
+     * Termina la suspensión: vuelve al estado anterior o, si no se conoce, al que dicen las fechas
+     * (durante la suspensión no cambian, así que coinciden).
+     */
+    public void reanudar(EstadoContrato anterior) {
+        if (!estaSuspendido()) {
+            return;
+        }
+        if (anterior != null && anterior != EstadoContrato.SUSPENDIDO) {
+            this.estado = anterior;
+        } else {
+            this.estado = EstadoContrato.EN_EJECUCION;
+            recalcularEstado();
         }
     }
 

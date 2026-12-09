@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.servicios.IVerificadorSuspension;
 import co.edu.unicauca.contratacionvri.comun.utilidades.Textos;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ContratoCdpRepositorio;
@@ -28,6 +29,7 @@ public class ContratoDetalleSoporte {
     private final ResumenContratoServicio resumenServicio;
     private final ContratoCdpRepositorio cdpRepositorio;
     private final ControlAccesoContratos acceso;
+    private final IVerificadorSuspension suspensiones;
 
     /** Para leer: 404 si no existe, 403 si el usuario es abogado y el contrato no es suyo. */
     public ContratoEntity contrato(Long id) {
@@ -35,16 +37,24 @@ public class ContratoDetalleSoporte {
                 .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id)));
     }
 
-    /** Para modificar su detalle: 404 si no existe, 400 si está anulado. */
+    /** Para modificar su detalle: 404 si no existe, 400 si está anulado, 409 si está suspendido. */
     public ContratoEntity contratoEditable(Long id) {
-        return noAnulado(contrato(id));
+        return noSuspendido(noAnulado(contrato(id)));
     }
 
     /**
      * Igual que {@link #contratoEditable} pero bloquea la fila del contrato hasta que termine la
-     * transacción. Para los cambios que tocan el dinero o numeran (pagos, modificaciones).
+     * transacción. Para los cambios que tocan el dinero o numeran (pagos).
      */
     public ContratoEntity contratoBloqueado(Long id) {
+        return noSuspendido(contratoBloqueadoAunSuspendido(id));
+    }
+
+    /**
+     * Bloquea la fila del contrato y admite uno suspendido: para el otrosí (modificaciones), que
+     * formaliza los ajustes de la suspensión, y para gestionar las propias suspensiones.
+     */
+    public ContratoEntity contratoBloqueadoAunSuspendido(Long id) {
         return noAnulado(acceso.verificar(contratoRepositorio.bloquear(id)
                 .orElseThrow(() -> new EntidadNoExisteException("No existe un contrato con id " + id))));
     }
@@ -113,6 +123,11 @@ public class ContratoDetalleSoporte {
 
     static String dinero(BigDecimal valor) {
         return valor == null ? "0" : valor.toPlainString();
+    }
+
+    private ContratoEntity noSuspendido(ContratoEntity c) {
+        suspensiones.verificarNoSuspendido(c);
+        return c;
     }
 
     private static ContratoEntity noAnulado(ContratoEntity c) {
