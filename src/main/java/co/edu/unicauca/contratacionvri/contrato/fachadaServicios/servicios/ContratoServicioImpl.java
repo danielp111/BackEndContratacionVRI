@@ -227,6 +227,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         asignarDatos(contrato, peticion);
         soporte.validarAdicionesContraValorInicial(contrato);
         suspensiones.validarTerminacion(contrato);
+        validarNumeroPagos(contrato);
         validarPagosParaActaFinal(contrato);
         contrato.recalcularEstado(hoy());
         repositorio.save(contrato);
@@ -469,6 +470,22 @@ public class ContratoServicioImpl implements IContratoServicio {
             throw new ReglaNegocioException(desde == actual
                     ? "Solo se pueden crear contratos del año " + actual
                     : "Solo se pueden crear contratos de los años " + desde + " a " + actual);
+        }
+    }
+
+    /**
+     * El número de pagos pactados no puede quedar por debajo de los pagos ya registrados (ni vacío si
+     * hay alguno): no se admiten más pagos de los pactados.
+     */
+    private void validarNumeroPagos(ContratoEntity c) {
+        if (c.getId() == null) {
+            return;
+        }
+        long registrados = pagoRepositorio.countByContratoId(c.getId());
+        if (registrados > 0 && (c.getNumeroPagos() == null || c.getNumeroPagos() < registrados)) {
+            throw new ReglaNegocioException("El contrato " + c.getNumero() + " tiene " + registrados
+                    + (registrados == 1 ? " pago registrado" : " pagos registrados")
+                    + ": el número de pagos pactados no puede ser menor que " + registrados, "numeroPagos");
         }
     }
 

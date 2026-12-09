@@ -123,7 +123,8 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 - Anticipo "No pactados" exige valor 0; "Anticipo" o "Pago anticipado" exige valor.
 - Adición en valor exige valor; en tiempo exige días; en valor y tiempo exige ambos.
 - Fecha de terminación exige fecha de inicio; inicio exige suscripción y al menos un RP; acta final exige terminación. La suscripción exige al menos un CDP y un código UNSPSC.
-- Si el número de pagos es N, los pagos 1 a N son obligatorios: el acta final (liquidación) exige al menos N pagos registrados. Más de N se permite con aviso.
+- Si el número de pagos es N, los pagos 1 a N son obligatorios: el acta final (liquidación) exige al menos N pagos registrados. **No se registran más de N** (400: "El contrato … pactó N pagos y ya los tiene registrados: no admite el pago N+1"), y sin número de pagos pactados (nulo o 0) no se registra ninguno. Así, un contrato liquidado tiene exactamente N pagos. En el `PUT` del contrato, `numero_pagos` no puede quedar por debajo de los pagos ya registrados (400 con el error también en `errores.numeroPagos`; `ReglaNegocioException` admite el campo).
+- Un contrato **LIQUIDADO** a la fecha de hoy (el acta final ya llegó; se usa `estadoSegunFechas` con el `Clock`) no admite crear, corregir ni borrar pagos (400: "El contrato … está liquidado: no admite cambios en sus pagos"). Con el acta final registrada pero aún por llegar, el último pago se puede corregir pero no borrar (el acta exige los N pagos).
 
 ### Avisos (no bloquean; van en `advertencias`)
 - El contratista tiene otro contrato no anulado en el año: posible fraccionamiento.
@@ -132,7 +133,6 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 - La suma de los RP con valor supera la suma de los CDP con valor. Sale al guardar un RP o un CDP (uno editado puede quedar por debajo) y en `GET /api/contratos/{id}`; solo si hay RP y CDP con valor.
 - Solo cuentan los CDP y RP con valor (los migrados del Excel solo traen el número). Los avisos de RP están en `ContratoDetalleSoporte` (`advertenciaRp`, `advertenciaRpValorFinal` y `advertenciaRpSuperaCdp`), junto a `advertenciaCdp`.
 - Las adiciones en valor superan el 50 % del valor inicial (límite de la Ley 80). Ya no se pueden registrar así (ver "Límites"); el aviso queda para los contratos guardados antes de esa regla.
-- Se registra un pago más allá de los pactados.
 
 ### Límites
 - Objeto y observaciones: máximo 390 caracteres.
@@ -373,7 +373,7 @@ El dominio de contratos se construye por fases: **1** `contrato`, `contrato_pres
 | valor_sin_iva | DECIMAL(18,2) | ≥ 0 |
 | iva | DECIMAL(18,2) | ≥ 0 |
 | plazo_dias | INT | > 0 |
-| numero_pagos | INT | 0 a 999. El acta final exige al menos N pagos registrados |
+| numero_pagos | INT | 0 a 999. Tope de los pagos: no se registran más de N, y con nulo o 0 ninguno. No baja de los pagos ya registrados. El acta final exige los N pagos registrados |
 | fecha_suscripcion | DATE | Dentro del año del contrato. Exige el contrato completo |
 | fecha_inicio | DATE | Exige fecha de suscripción y no es anterior a ella |
 | fecha_terminacion_pactada | DATE | La que pactan el acta de inicio y las prórrogas; la escribe el abogado. Exige fecha de inicio y no es anterior a ella. Es la que reporta el SIRECI (columna AO). El resumen sugiere `fechaTerminacionPactadaSugerida` = inicio + plazo total en meses comerciales de 30 días (coincide con 117 de 145 contratos del F5.2 de la VRI; el dato oficial es el guardado) |
@@ -449,7 +449,7 @@ Todas tienen `id BIGINT` PK y `contrato_id BIGINT` FK `contrato`.
 | `contrato_unspsc` | codigo_unspsc VARCHAR(10) | 8 dígitos (se quitan los espacios). Único por contrato. La suscripción exige al menos uno; no se quita el único de un contrato suscrito. No se corrige: se quita y se agrega |
 | `contrato_seguimiento` | rol VARCHAR(15) (SUPERVISOR, INTERVENTOR), tercero_id BIGINT FK `tercero`, desde DATE, hasta DATE | Debe cuadrar con el tipo de seguimiento; `hasta` nulo = vigente. Supervisor: persona natural; interventor: natural o jurídica. Dos periodos del mismo rol no se cruzan (409): para cambiar de supervisor se cierra el actual (`PATCH /cerrar`) y se agrega el nuevo. Con el contrato suscrito, `desde` no es anterior a la suscripción |
 | `modificacion` | tipo_adicion_id BIGINT FK `catalogo_item` (TIPO_ADICION), valor DECIMAL(18,2), dias INT, fecha DATE, documento VARCHAR(200), observacion VARCHAR(390) | Solo en contratos suscritos; fecha no anterior a la suscripción. VALOR exige valor y no lleva días; TIEMPO exige días y no lleva valor; VALOR_TIEMPO exige los dos; SIN_ADICION no se registra. La suma de las adiciones en valor no supera el 50 % del valor inicial |
-| `pago` | numero SMALLINT, valor DECIMAL(18,2), fecha DATE, registrado_por BIGINT FK `usuario` | El número lo asigna el sistema, consecutivo desde 1 y único por contrato; sin límite. Solo con fecha de inicio, y la fecha del pago entre el inicio y el fin de la ejecución: la fecha de terminación o, si no hay, la terminación estimada (inicio + plazo total − 1, con las adiciones en tiempo). Con el plazo cumplido no se registran pagos posteriores; si se amplió el plazo, primero va la adición en tiempo. Solo el **último** pago se corrige o se borra; con acta final, un pago pactado no se borra. `registrado_por` = el usuario autenticado. Solo ADMIN |
+| `pago` | numero SMALLINT, valor DECIMAL(18,2), fecha DATE, registrado_por BIGINT FK `usuario` | El número lo asigna el sistema, consecutivo desde 1 y único por contrato; no pasa de `numero_pagos` (sin número de pagos pactados no se registra ninguno). Solo con fecha de inicio, y la fecha del pago entre el inicio y el fin de la ejecución: la fecha de terminación o, si no hay, la terminación estimada (inicio + plazo total − 1, con las adiciones en tiempo). Con el plazo cumplido no se registran pagos posteriores; si se amplió el plazo, primero va la adición en tiempo. Solo el **último** pago se corrige o se borra. Con el contrato LIQUIDADO (a hoy) no se crean, corrigen ni borran pagos; con el acta final registrada pero futura, el último pago no se borra. `registrado_por` = el usuario autenticado. Solo ADMIN |
 | `poliza` | numero VARCHAR(40), aseguradora_id BIGINT FK `catalogo_item` (ASEGURADORA), vigencia_hasta DATE | Número en mayúsculas y único por contrato |
 
 - Las filas se pueden borrar para corregir errores (CDP, RP, UNSPSC, pólizas, modificaciones y el último pago); la auditoría (fase 3) dejará la traza. Los periodos de seguimiento no se borran: se cierran.

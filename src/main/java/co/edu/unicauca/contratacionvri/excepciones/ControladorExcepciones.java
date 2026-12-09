@@ -58,7 +58,8 @@ public class ControladorExcepciones {
 
     @ExceptionHandler(ReglaNegocioException.class)
     public ResponseEntity<ErrorRespuesta> manejarReglaNegocio(HttpServletRequest req, ReglaNegocioException ex) {
-        return construir(req, HttpStatus.BAD_REQUEST, ex.getCodigoError(), ex.getMessage(), null);
+        Map<String, String> errores = ex.getCampo() == null ? null : Map.of(ex.getCampo(), ex.getMessage());
+        return construir(req, HttpStatus.BAD_REQUEST, ex.getCodigoError(), ex.getMessage(), errores);
     }
 
     @ExceptionHandler(AccesoDenegadoException.class)

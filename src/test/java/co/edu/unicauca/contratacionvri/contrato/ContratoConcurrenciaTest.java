@@ -100,6 +100,7 @@ class ContratoConcurrenciaTest extends ContratoPruebaBase {
     void pagosSimultaneosRecibenNumerosDistintosYNoExcedenElSaldo() throws Exception {
         Map<String, Object> p = completo();
         p.put("valorSinIva", 1000000);
+        p.put("numeroPagos", 30); // el límite lo pone el saldo, no los pagos pactados
         p.put("fechaSuscripcion", fecha(3, 10));
         p.put("fechaInicio", fecha(3, 12));
         long contratoId = crearSuscritoId(p);

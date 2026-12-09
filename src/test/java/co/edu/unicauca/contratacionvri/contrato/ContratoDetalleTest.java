@@ -605,14 +605,65 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         }
 
         @Test
-        void avisaSiSePaganMasPagosDeLosPactados() throws Exception {
+        void noSeRegistranMasPagosDeLosPactados() throws Exception {
             Map<String, Object> p = enEjecucion();
-            p.put("numeroPagos", 1);
+            p.put("numeroPagos", 2);
             long c = crearSuscritoId(p);
             pagar(c, 1000, fecha(4, 1));
+            // El pago N (el último pactado) se acepta, sin avisos.
             enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(4, 2)))
                     .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.advertencias[0]").value("El contrato pactó 1 pago y este es el pago 2"));
+                    .andExpect(jsonPath("$.numero").value(2))
+                    .andExpect(jsonPath("$.advertencias", empty()));
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(4, 3)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(
+                            "El contrato 6.1-17.13/001 pactó 2 pagos y ya los tiene registrados: no admite el pago 3"));
+
+            Map<String, Object> uno = enEjecucion();
+            uno.put("numeroPagos", 1);
+            long otro = crearSuscritoId(uno);
+            pagar(otro, 1000, fecha(4, 1));
+            enviar("POST", url(otro, "pagos"), Map.of("valor", 1000, "fecha", fecha(4, 2)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString("pactó 1 pago y ya lo tiene registrado: no admite el pago 2")));
+        }
+
+        @Test
+        void sinPagosPactadosNoSeRegistranPagos() throws Exception {
+            Map<String, Object> sinNumero = enEjecucion();
+            sinNumero.remove("numeroPagos");
+            long c = crearSuscritoId(sinNumero);
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(4, 1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("Registre primero el número de pagos pactados del contrato 6.1-17.13/001"));
+
+            Map<String, Object> cero = enEjecucion();
+            cero.put("numeroPagos", 0);
+            long otro = crearSuscritoId(cero);
+            enviar("POST", url(otro, "pagos"), Map.of("valor", 1000, "fecha", fecha(4, 1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString("Registre primero el número de pagos pactados")));
+        }
+
+        @Test
+        void elNumeroDePagosPactadosNoBajaDeLosRegistrados() throws Exception {
+            long c = contratoEnEjecucion(); // 4 pagos pactados
+            pagar(c, 1000, fecha(4, 1));
+            pagar(c, 1000, fecha(4, 2));
+            pagar(c, 1000, fecha(4, 3));
+            Map<String, Object> p = enEjecucion();
+            p.put("numeroPagos", 2);
+            enviar("PUT", URL + "/" + c, p)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("El contrato 6.1-17.13/001 tiene 3 pagos registrados: "
+                            + "el número de pagos pactados no puede ser menor que 3"))
+                    .andExpect(jsonPath("$.errores.numeroPagos").value(containsString("no puede ser menor que 3")));
+            p.remove("numeroPagos");
+            enviar("PUT", URL + "/" + c, p).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.numeroPagos").exists());
+            p.put("numeroPagos", 3);
+            enviar("PUT", URL + "/" + c, p).andExpect(status().isOk());
         }
 
         @Test
@@ -627,9 +678,39 @@ class ContratoDetalleTest extends ContratoPruebaBase {
                     .andExpect(jsonPath("$.mensaje").value("Para registrar el acta final faltan pagos: se pactaron 2 y hay 1 registrado"));
             long ultimo = idDe(enviar("POST", url(c, "pagos"), Map.of("valor", 5000000, "fecha", fecha(7, 5))));
             enviar("PATCH", URL + "/" + c + "/cierre", cierre).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("LIQUIDADO"));
+
+            // Liquidado: no se crean, corrigen ni borran pagos.
+            String liquidado = "El contrato 6.1-17.13/001 está liquidado: no admite cambios en sus pagos";
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1, "fecha", fecha(7, 6)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").value(liquidado));
+            enviar("PUT", url(c, "pagos/" + ultimo), Map.of("valor", 4000000, "fecha", fecha(7, 5)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").value(liquidado));
+            mvc.perform(delete(url(c, "pagos/" + ultimo)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").value(liquidado));
+        }
+
+        /** Hoy es el 31 de diciembre (RelojPruebas): un acta final para dentro de 5 días aún no liquida. */
+        @Test
+        void conActaFinalFuturaElContratoAunAdmiteCorregirElUltimoPago() throws Exception {
+            Map<String, Object> p = enEjecucion();
+            p.put("numeroPagos", 2);
+            p.put("plazoDias", 365);
+            long c = crearSuscritoId(p);
+            pagar(c, 1000, fecha(4, 12));
+            long ultimo = idDe(enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(5, 12))));
+            String actaFinal = co.edu.unicauca.contratacionvri.RelojPruebas.HOY.plusDays(5).toString();
+            enviar("PATCH", URL + "/" + c + "/cierre", Map.of("fechaTerminacion", fecha(12, 31), "fechaActaFinal", actaFinal))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("TERMINADO"));
+
+            enviar("PUT", url(c, "pagos/" + ultimo), Map.of("valor", 2000, "fecha", fecha(5, 13)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.valor").value(2000));
+            // Los demás límites siguen: ya están los pagos pactados, y el acta final registrada los exige.
+            enviar("POST", url(c, "pagos"), Map.of("valor", 1000, "fecha", fecha(6, 1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString("pactó 2 pagos y ya los tiene registrados")));
             mvc.perform(delete(url(c, "pagos/" + ultimo)))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.mensaje").value(containsString("ya tiene acta final")));
+                    .andExpect(jsonPath("$.mensaje").value(containsString("tiene acta final registrada (" + actaFinal + ")")));
         }
 
         @Test
