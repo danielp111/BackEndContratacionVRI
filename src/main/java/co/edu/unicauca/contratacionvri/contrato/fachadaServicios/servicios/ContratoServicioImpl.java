@@ -20,6 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.servicios.IVerificadorSuspension;
 import co.edu.unicauca.contratacionvri.abogado.accesoADatos.modelos.AbogadoEntity;
 import co.edu.unicauca.contratacionvri.abogado.fachadaServicios.servicios.IAbogadoServicio;
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CatalogoItemEntity;
@@ -91,6 +92,7 @@ public class ContratoServicioImpl implements IContratoServicio {
     private final ResumenContratoServicio resumenServicio;
     private final ContratoDetalleSoporte soporte;
     private final ControlAccesoContratos acceso;
+    private final IVerificadorSuspension suspensiones;
     private final int aniosAtras;
 
     public ContratoServicioImpl(ContratoRepositorio repositorio, ContratoObservacionRepositorio observacionRepositorio,
@@ -102,7 +104,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                                 SeguimientoServicio seguimientoServicio, DocumentoPresupuestalServicio documentoServicio,
                                 UnspscPolizaServicio unspscServicio, PagoRepositorio pagoRepositorio,
                                 ResumenContratoServicio resumenServicio, ContratoDetalleSoporte soporte,
-                                ControlAccesoContratos acceso,
+                                ControlAccesoContratos acceso, IVerificadorSuspension suspensiones,
                                 @Value("${vri.contrato.anios-atras:1}") int aniosAtras) {
         this.repositorio = repositorio;
         this.observacionRepositorio = observacionRepositorio;
@@ -123,6 +125,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         this.resumenServicio = resumenServicio;
         this.soporte = soporte;
         this.acceso = acceso;
+        this.suspensiones = suspensiones;
         this.aniosAtras = aniosAtras;
     }
 
@@ -190,6 +193,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         ContratoEntity contrato = buscarBloqueado(id);
         acceso.verificarResponsable(peticion.getResponsableId());
         validarNoAnulado(contrato);
+        suspensiones.verificarNoSuspendido(contrato);
         if (peticion.getTipoContratoId() != null && !peticion.getTipoContratoId().equals(contrato.getTipoContrato().getId())) {
             throw new ReglaNegocioException("El tipo de contrato no se puede cambiar: el número " + contrato.getNumero()
                     + " pertenece a su serie documental");
@@ -199,6 +203,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                     + ") no se puede cambiar");
         }
         asignarDatos(contrato, peticion);
+        suspensiones.validarTerminacion(contrato);
         validarPagosParaActaFinal(contrato);
         contrato.recalcularEstado();
         repositorio.save(contrato);
@@ -211,10 +216,12 @@ public class ContratoServicioImpl implements IContratoServicio {
     public ContratoDTORespuesta registrarCierre(Long id, ContratoCierreDTOPeticion peticion) {
         ContratoEntity contrato = buscarBloqueado(id);
         validarNoAnulado(contrato);
+        suspensiones.verificarNoSuspendido(contrato);
         contrato.setFechaTerminacion(peticion.getFechaTerminacion());
         contrato.setFechaActaFinal(peticion.getFechaActaFinal());
         contrato.getPresupuesto().setFechaCertificacionPago(peticion.getFechaCertificacionPago());
         validarFechas(contrato);
+        suspensiones.validarTerminacion(contrato);
         validarPagosParaActaFinal(contrato);
         contrato.recalcularEstado();
         return aRespuesta(repositorio.save(contrato));
@@ -612,6 +619,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         r.setFechaActaFinal(c.getFechaActaFinal());
         r.setMotivoAnulacion(c.getMotivoAnulacion());
         r.setFechaAnulacion(c.getFechaAnulacion());
+        r.setSuspensionVigente(c.getId() == null ? null : suspensiones.suspensionVigente(c.getId()));
         r.setPresupuesto(aRespuesta(c.getPresupuesto()));
         r.setObservacionesPendientes(c.getId() == null ? 0 : observacionRepositorio.countByContratoIdAndResueltaFalse(c.getId()));
         ResumenContratoDTORespuesta resumen = resumenServicio.resumen(c);

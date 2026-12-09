@@ -1,0 +1,1578 @@
+{
+  "info": {
+    "name": "Contratación VRI - Suspensiones del contrato",
+    "description": "Pruebas de las suspensiones del contrato: periodo, cruces, estado SUSPENDIDO y bloqueo (409 GC-0013) del contrato, sus pagos y su detalle, con el otrosí permitido. Ejecutar COMPLETA y EN ORDEN (Collection Runner o newman).\n\nCada ejecución crea su propia serie (98.<sufijo>-1) y tipo de contrato, un abogado, terceros, un ordenador y un proyecto, y un contrato en ejecución desde el 12 de enero. Las suspensiones van alrededor de la fecha de hoy (hora de Colombia), porque el bloqueo mira la fecha real. Al final borra las suspensiones e inactiva la serie, el tipo, el ordenador y el abogado.\n\nRequiere Authorization: Bearer {{token}} (variable token de la colección). En desarrollo genere un token local con: python herramientas/token-local.py danielp@unicauca.edu.co (perfil dev, clave en .env); con newman: --env-var token=...\n\nEl contrato lo crea el abogado de prueba (crear contratos es solo del ABOGADO): la colección firma su token con {{claveTokens}}, la clave VRI_CLAVE_TOKENS_LOCALES del .env (perfil dev). Con newman: --env-var claveTokens=...",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "claveTokens",
+      "value": ""
+    },
+    {
+      "key": "clientId",
+      "value": "25214454046-i2uktrrb8nuo3dqnufnssb3qrfd3769u.apps.googleusercontent.com"
+    },
+    {
+      "key": "tokenAbogado",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "sufijo",
+      "value": ""
+    },
+    {
+      "key": "anio",
+      "value": ""
+    },
+    {
+      "key": "codigoSerie",
+      "value": ""
+    },
+    {
+      "key": "serieId",
+      "value": ""
+    },
+    {
+      "key": "tipoId",
+      "value": ""
+    },
+    {
+      "key": "cedulaId",
+      "value": ""
+    },
+    {
+      "key": "nitId",
+      "value": ""
+    },
+    {
+      "key": "supervisorId",
+      "value": ""
+    },
+    {
+      "key": "anticipoId",
+      "value": ""
+    },
+    {
+      "key": "adicionValorId",
+      "value": ""
+    },
+    {
+      "key": "adicionAmbasId",
+      "value": ""
+    },
+    {
+      "key": "sinAdicionId",
+      "value": ""
+    },
+    {
+      "key": "aseguradoraId",
+      "value": ""
+    },
+    {
+      "key": "aseguradoraNombre",
+      "value": ""
+    },
+    {
+      "key": "fuenteId",
+      "value": ""
+    },
+    {
+      "key": "claseId",
+      "value": ""
+    },
+    {
+      "key": "rubroId",
+      "value": ""
+    },
+    {
+      "key": "dependenciaId",
+      "value": ""
+    },
+    {
+      "key": "usuarioId",
+      "value": ""
+    },
+    {
+      "key": "abogadoId",
+      "value": ""
+    },
+    {
+      "key": "contratistaId",
+      "value": ""
+    },
+    {
+      "key": "supervisor1Id",
+      "value": ""
+    },
+    {
+      "key": "supervisor2Id",
+      "value": ""
+    },
+    {
+      "key": "empresaId",
+      "value": ""
+    },
+    {
+      "key": "ordenadorId",
+      "value": ""
+    },
+    {
+      "key": "proyectoId",
+      "value": ""
+    },
+    {
+      "key": "contrato",
+      "value": ""
+    },
+    {
+      "key": "numero",
+      "value": ""
+    },
+    {
+      "key": "seguimiento1",
+      "value": ""
+    },
+    {
+      "key": "cdp1",
+      "value": ""
+    },
+    {
+      "key": "rp1",
+      "value": ""
+    },
+    {
+      "key": "unspsc1",
+      "value": ""
+    },
+    {
+      "key": "poliza1",
+      "value": ""
+    },
+    {
+      "key": "modificacion1",
+      "value": ""
+    },
+    {
+      "key": "pago1",
+      "value": ""
+    },
+    {
+      "key": "pago2",
+      "value": ""
+    },
+    {
+      "key": "pago3",
+      "value": ""
+    },
+    {
+      "key": "dMenos1",
+      "value": ""
+    },
+    {
+      "key": "d0",
+      "value": ""
+    },
+    {
+      "key": "d1",
+      "value": ""
+    },
+    {
+      "key": "d5",
+      "value": ""
+    },
+    {
+      "key": "d10",
+      "value": ""
+    },
+    {
+      "key": "d12",
+      "value": ""
+    },
+    {
+      "key": "d15",
+      "value": ""
+    },
+    {
+      "key": "d20",
+      "value": ""
+    },
+    {
+      "key": "d25",
+      "value": ""
+    },
+    {
+      "key": "suspensionFutura",
+      "value": ""
+    },
+    {
+      "key": "suspensionHoy",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Preparación",
+      "item": [
+        {
+          "name": "Preparar: serie de prueba",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Serie y tipo propios de esta ejecución: no se gastan los números reales de la VRI.",
+                  "const sufijo = Date.now().toString().slice(-8);",
+                  "pm.collectionVariables.set('sufijo', sufijo);",
+                  "pm.collectionVariables.set('codigoSerie', '98.' + sufijo + '-1');",
+                  "pm.collectionVariables.set('anio', new Date().getFullYear());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('serieId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/series-documentales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{codigoSerie}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: tipo de contrato",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('tipoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tipos-contrato",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Prueba detalle D{{sufijo}}\",\n  \"serieId\": {{serieId}}\n}"
+            }
+          }
+        },
+        {
+          "name": "Ítem CC de TIPO_IDENTIFICACION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'CC');",
+                  "pm.test('Existe el ítem CC', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('cedulaId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_IDENTIFICACION/items?activo=true"
+          }
+        },
+        {
+          "name": "Ítem NIT de TIPO_IDENTIFICACION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'NIT');",
+                  "pm.test('Existe el ítem NIT', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('nitId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_IDENTIFICACION/items?activo=true"
+          }
+        },
+        {
+          "name": "Ítem SUPERVISOR de TIPO_SEGUIMIENTO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'SUPERVISOR');",
+                  "pm.test('Existe el ítem SUPERVISOR', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('supervisorId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_SEGUIMIENTO/items?activo=true"
+          }
+        },
+        {
+          "name": "Ítem ANTICIPO de TIPO_ANTICIPO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'ANTICIPO');",
+                  "pm.test('Existe el ítem ANTICIPO', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('anticipoId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_ANTICIPO/items?activo=true"
+          }
+        },
+        {
+          "name": "Ítem VALOR de TIPO_ADICION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'VALOR');",
+                  "pm.test('Existe el ítem VALOR', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('adicionValorId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_ADICION/items?activo=true"
+          }
+        },
+        {
+          "name": "Ítem VALOR_TIEMPO de TIPO_ADICION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'VALOR_TIEMPO');",
+                  "pm.test('Existe el ítem VALOR_TIEMPO', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('adicionAmbasId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_ADICION/items?activo=true"
+          }
+        },
+        {
+          "name": "Ítem SIN_ADICION de TIPO_ADICION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const i = r.find(x => x.codigo === 'SIN_ADICION');",
+                  "pm.test('Existe el ítem SIN_ADICION', () => pm.expect(i).to.exist);",
+                  "pm.collectionVariables.set('sinAdicionId', i.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/TIPO_ADICION/items?activo=true"
+          }
+        },
+        {
+          "name": "Aseguradora",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('aseguradoraId', r[0].id);",
+                  "pm.collectionVariables.set('aseguradoraNombre', r[0].nombre);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/ASEGURADORA/items?activo=true"
+          }
+        },
+        {
+          "name": "Fuente de financiación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('fuenteId', r[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/catalogos/FUENTE_FINANCIACION/items?activo=true"
+          }
+        },
+        {
+          "name": "Clase SIRECI 23",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('claseId', r.find(c => c.codigoSireci === 23).id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/clases-contrato?ambito=CONTRATO&activo=true"
+          }
+        },
+        {
+          "name": "Rubro",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('rubroId', r.contenido[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/rubros?activo=true&tamanio=1"
+          }
+        },
+        {
+          "name": "Dependencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('dependenciaId', r[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dependencias?activo=true"
+          }
+        },
+        {
+          "name": "Preparar: usuario abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usuarioId', pm.response.json().id);",
+                  "// Token del abogado de prueba: crear contratos es solo del ABOGADO. Firma HS256 como herramientas/token-local.py.",
+                  "function b64url(palabras) { return CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_'); }",
+                  "function firmar(correo) {",
+                  "    const clave = pm.variables.get('claveTokens');",
+                  "    if (!clave) { throw new Error('Falta la variable claveTokens (VRI_CLAVE_TOKENS_LOCALES del .env)'); }",
+                  "    const ahora = Math.floor(Date.now() / 1000);",
+                  "    const claims = { iss: 'vri-local', aud: pm.variables.get('clientId'), sub: 'local:' + correo, email: correo,",
+                  "        email_verified: true, hd: correo.split('@')[1], iat: ahora, exp: ahora + 3600 };",
+                  "    const datos = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))) + '.' + b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(claims)));",
+                  "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, clave));",
+                  "}",
+                  "pm.collectionVariables.set('tokenAbogado', firmar('detalle' + pm.collectionVariables.get('sufijo') + '@unicauca.edu.co'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"detalle{{sufijo}}@unicauca.edu.co\",\n  \"nombre\": \"Abogado de prueba\",\n  \"rol\": \"ABOGADO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: abogado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('abogadoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/abogados",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": {{usuarioId}},\n  \"tipoIdentificacionId\": {{cedulaId}},\n  \"numeroDocumento\": \"8{{sufijo}}\",\n  \"nombres\": \"Laura\",\n  \"apellidos\": \"Detalle D{{sufijo}}\",\n  \"tipoVinculacion\": \"PLANTA\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: contratista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contratistaId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/terceros/naturales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": {{cedulaId}},\n  \"numeroDocumento\": \"7{{sufijo}}\",\n  \"nombres\": \"Ana\",\n  \"apellidos\": \"Contratista D{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: supervisor 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('supervisor1Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/terceros/naturales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": {{cedulaId}},\n  \"numeroDocumento\": \"6{{sufijo}}\",\n  \"nombres\": \"Pedro\",\n  \"apellidos\": \"Supervisor D{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: supervisor 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('supervisor2Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/terceros/naturales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": {{cedulaId}},\n  \"numeroDocumento\": \"5{{sufijo}}\",\n  \"nombres\": \"Marta\",\n  \"apellidos\": \"Supervisora D{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: empresa interventora (NIT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('empresaId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/terceros/juridicas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoIdentificacionId\": {{nitId}},\n  \"numeroDocumento\": \"9{{sufijo}}\",\n  \"razonSocial\": \"Interventoría D{{sufijo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: periodo del ordenador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('ordenadorId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/ordenadores-gasto",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"terceroId\": {{supervisor2Id}},\n  \"cargo\": \"Vicerrector de prueba D{{sufijo}}\",\n  \"fechaDesde\": \"{{anio}}-01-01\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Preparar: proyecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('proyectoId', pm.response.json().idProyecto);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/proyectos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idProyecto\": 2{{sufijo}},\n  \"nombre\": \"Proyecto de detalle D{{sufijo}}\",\n  \"directorTerceroId\": {{contratistaId}}\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 Contrato en ejecución",
+      "item": [
+        {
+          "name": "1.1 Crear el contrato (en trámite)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "const anio = pm.collectionVariables.get('anio');",
+                  "const datos = {",
+                  "    responsableId: v('abogadoId'), objeto: 'Contrato con detalle D' + pm.collectionVariables.get('sufijo'),",
+                  "    claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "    tipoSeguimientoId: v('supervisorId'), valorSinIva: 10000000, iva: 0, plazoDias: 365, numeroPagos: 2,",
+                  "    presupuesto: {",
+                  "        rubroId: v('rubroId'), proyectoId: v('proyectoId'), fuenteFinanciacionId: v('fuenteId'),",
+                  "        recursosDeConvenio: false, dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI',",
+                  "        tipoAnticipoId: v('anticipoId'), valorAnticipo: 1000000",
+                  "    }",
+                  "};",
+                  "",
+                  "datos.tipoContratoId = v('tipoId'); datos.anio = Number(anio);",
+                  "pm.variables.set('cuerpo', JSON.stringify(datos));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('contrato', r.id);",
+                  "pm.collectionVariables.set('numero', r.numero);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAbogado}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/contratos",
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "1.5 Designar el supervisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('seguimiento1', r.id);",
+                  "pm.test('Vigente, con los datos del tercero', () => { pm.expect(r.vigente).to.be.true; pm.expect(r.numeroDocumento).to.eql('6' + pm.collectionVariables.get('sufijo')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/seguimientos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"SUPERVISOR\",\n  \"terceroId\": {{supervisor1Id}},\n  \"desde\": \"{{anio}}-03-10\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.5b Registrar el CDP (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cdp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-0001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.5c Registrar el RP (el inicio lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/rp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"RP-0001\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.5d Registrar el código UNSPSC (la suscripción lo exige)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/unspsc",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"43211500\"\n}"
+            }
+          }
+        },
+        {
+          "name": "1.6 Suscribir e iniciar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "const anio = pm.collectionVariables.get('anio');",
+                  "const datos = {",
+                  "    responsableId: v('abogadoId'), objeto: 'Contrato con detalle D' + pm.collectionVariables.get('sufijo'),",
+                  "    claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "    tipoSeguimientoId: v('supervisorId'), valorSinIva: 10000000, iva: 0, plazoDias: 365, numeroPagos: 2,",
+                  "    presupuesto: {",
+                  "        rubroId: v('rubroId'), proyectoId: v('proyectoId'), fuenteFinanciacionId: v('fuenteId'),",
+                  "        recursosDeConvenio: false, dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI',",
+                  "        tipoAnticipoId: v('anticipoId'), valorAnticipo: 1000000",
+                  "    }",
+                  "};",
+                  "",
+                  "datos.fechaSuscripcion = anio + '-01-10';",
+                  "datos.fechaInicio = anio + '-01-12';",
+                  "pm.variables.set('cuerpo', JSON.stringify(datos));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('En ejecución', () => pm.expect(pm.response.json().estado).to.eql('EN_EJECUCION'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Suspensiones",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Fechas alrededor de hoy en Colombia (UTC-5, sin horario de verano): el bloqueo mira la fecha real.",
+              "const hoy = Date.now() - 5 * 3600 * 1000;",
+              "const dias = {\"dMenos1\": -1, \"d0\": 0, \"d1\": 1, \"d5\": 5, \"d10\": 10, \"d12\": 12, \"d15\": 15, \"d20\": 20, \"d25\": 25};",
+              "Object.entries(dias).forEach(([k, n]) => pm.collectionVariables.set(k, new Date(hoy + n * 86400000).toISOString().slice(0, 10)));"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "2.1 Rechazar un fin anterior al inicio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include('no puede ser anterior a su fecha de inicio'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaInicio\": \"{{d10}}\",\n  \"fechaFin\": \"{{d5}}\",\n  \"motivo\": \"Cierre temporal del laboratorio\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.2 Registrar una suspensión futura",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('suspensionFutura', r.id);",
+                  "pm.test('No está vigente y dura 11 días', () => { pm.expect(r.vigente).to.eql(false); pm.expect(r.dias).to.eql(11); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaInicio\": \"{{d10}}\",\n  \"fechaFin\": \"{{d20}}\",\n  \"motivo\": \"Cierre temporal del laboratorio\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.3 Rechazar una suspensión que se cruza",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Explica el cruce', () => pm.expect(pm.response.json().mensaje).to.include('se cruza con otra'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaInicio\": \"{{d15}}\",\n  \"fechaFin\": \"{{d25}}\",\n  \"motivo\": \"Cierre temporal del laboratorio\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.4 Suspender desde hoy: el contrato pasa a SUSPENDIDO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('suspensionHoy', r.id);",
+                  "pm.test('Vigente, con el estado anterior', () => { pm.expect(r.vigente).to.eql(true); pm.expect(r.estadoAnterior).to.eql('EN_EJECUCION'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaInicio\": \"{{d0}}\",\n  \"fechaFin\": \"{{d5}}\",\n  \"motivo\": \"Cierre temporal del laboratorio\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.5 El contrato muestra la suspensión vigente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('SUSPENDIDO', () => pm.expect(r.estado).to.eql('SUSPENDIDO'));",
+                  "pm.test('Trae la suspensión vigente', () => pm.expect(r.suspensionVigente.id).to.eql(Number(pm.collectionVariables.get('suspensionHoy'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}"
+          }
+        },
+        {
+          "name": "2.6 Un contrato suspendido no se modifica",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "const anio = pm.collectionVariables.get('anio');",
+                  "const datos = {",
+                  "    responsableId: v('abogadoId'), objeto: 'Contrato con detalle D' + pm.collectionVariables.get('sufijo'),",
+                  "    claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "    tipoSeguimientoId: v('supervisorId'), valorSinIva: 10000000, iva: 0, plazoDias: 365, numeroPagos: 2,",
+                  "    presupuesto: {",
+                  "        rubroId: v('rubroId'), proyectoId: v('proyectoId'), fuenteFinanciacionId: v('fuenteId'),",
+                  "        recursosDeConvenio: false, dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI',",
+                  "        tipoAnticipoId: v('anticipoId'), valorAnticipo: 1000000",
+                  "    }",
+                  "};",
+                  "",
+                  "datos.fechaSuscripcion = anio + '-01-10';",
+                  "datos.fechaInicio = anio + '-01-12';",
+                  "pm.variables.set('cuerpo', JSON.stringify(datos));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Contrato suspendido (GC-0013)', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0013'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "2.7 Ni se le registran pagos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Contrato suspendido (GC-0013)', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0013'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000,\n  \"fecha\": \"{{dMenos1}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.8 Ni CDP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Contrato suspendido (GC-0013)', () => pm.expect(pm.response.json().codigoError).to.eql('GC-0013'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cdp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-SUSPENDIDO\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.9 El otrosí sí se registra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/modificaciones",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoAdicionId\": {{adicionAmbasId}},\n  \"valor\": 1000000,\n  \"dias\": 6,\n  \"fecha\": \"{{d0}}\",\n  \"documento\": \"Otrosí 1: amplía el plazo por la suspensión\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.10 Listar las suspensiones (la más reciente primero)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Dos suspensiones', () => pm.expect(r.length).to.eql(2));",
+                  "pm.test('Primero la futura', () => pm.expect(r[0].id).to.eql(Number(pm.collectionVariables.get('suspensionFutura'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones"
+          }
+        },
+        {
+          "name": "2.11 Terminarla antes: borrar la suspensión vigente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones/{{suspensionHoy}}"
+          }
+        },
+        {
+          "name": "2.12 El contrato vuelve a EN_EJECUCION",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('EN_EJECUCION', () => pm.expect(r.estado).to.eql('EN_EJECUCION'));",
+                  "pm.test('Sin suspensión vigente', () => pm.expect(r.suspensionVigente).to.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}"
+          }
+        },
+        {
+          "name": "2.13 Corregir la suspensión futura",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Nuevo inicio', () => pm.expect(pm.response.json().fechaInicio).to.eql(pm.collectionVariables.get('d12')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones/{{suspensionFutura}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaInicio\": \"{{d12}}\",\n  \"fechaFin\": \"{{d20}}\",\n  \"motivo\": \"Cierre temporal del laboratorio (corregido)\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.14 La terminación no cae antes del fin de una suspensión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Pide acortar o borrar la suspensión', () => pm.expect(pm.response.json().mensaje).to.include('Acorte o borre la suspensión primero'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cierre",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaTerminacion\": \"{{d1}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "2.15 Borrar la suspensión futura",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/suspensiones/{{suspensionFutura}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Limpieza",
+      "item": [
+        {
+          "name": "3.1 Inactivar el tipo de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/tipos-contrato/{{tipoId}}/estado?activo=false"
+          }
+        },
+        {
+          "name": "3.2 Inactivar la serie de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/series-documentales/{{serieId}}/estado?activo=false"
+          }
+        },
+        {
+          "name": "3.3 Inactivar el ordenador de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/ordenadores-gasto/{{ordenadorId}}/estado?activo=false"
+          }
+        },
+        {
+          "name": "3.4 Inactivar el abogado de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/abogados/{{abogadoId}}/estado?activo=false"
+          }
+        }
+      ]
+    }
+  ]
+}

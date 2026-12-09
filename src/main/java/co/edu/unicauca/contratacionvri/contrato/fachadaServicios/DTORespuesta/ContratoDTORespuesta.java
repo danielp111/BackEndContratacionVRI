@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.DTORespuesta.SuspensionDTORespuesta;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.EstadoContrato;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -67,6 +68,9 @@ public class ContratoDTORespuesta {
 
     private String motivoAnulacion;
     private LocalDate fechaAnulacion;
+
+    /** La suspensión que cubre la fecha de hoy (el contrato está SUSPENDIDO), o nulo. */
+    private SuspensionDTORespuesta suspensionVigente;
 
     private PresupuestoDTORespuesta presupuesto;
 

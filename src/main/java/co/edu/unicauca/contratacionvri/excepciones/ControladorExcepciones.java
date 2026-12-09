@@ -22,6 +22,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.AccesoDenegadoException;
+import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ContratoSuspendidoException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
@@ -47,6 +48,11 @@ public class ControladorExcepciones {
 
     @ExceptionHandler(EntidadYaExisteException.class)
     public ResponseEntity<ErrorRespuesta> manejarEntidadYaExiste(HttpServletRequest req, EntidadYaExisteException ex) {
+        return construir(req, HttpStatus.CONFLICT, ex.getCodigoError(), ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ContratoSuspendidoException.class)
+    public ResponseEntity<ErrorRespuesta> contratoSuspendido(ContratoSuspendidoException ex, HttpServletRequest req) {
         return construir(req, HttpStatus.CONFLICT, ex.getCodigoError(), ex.getMessage(), null);
     }
 

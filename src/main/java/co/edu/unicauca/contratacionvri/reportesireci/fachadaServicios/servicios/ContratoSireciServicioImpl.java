@@ -3,6 +3,7 @@ package co.edu.unicauca.contratacionvri.reportesireci.fachadaServicios.servicios
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.servicios.IVerificadorSuspension;
 import co.edu.unicauca.contratacionvri.comun.utilidades.Textos;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios.IContratoServicio;
@@ -22,6 +23,7 @@ public class ContratoSireciServicioImpl implements IContratoSireciServicio {
     private final ContratoSireciRepositorio repositorio;
     private final ReporteSireciContratoRepositorio reporteRepositorio;
     private final IContratoServicio contratoServicio;
+    private final IVerificadorSuspension suspensiones;
 
     @Override
     public ContratoSireciDTORespuesta consultar(Long contratoId) {
@@ -36,6 +38,7 @@ public class ContratoSireciServicioImpl implements IContratoSireciServicio {
         if (contrato.estaAnulado()) {
             throw new ReglaNegocioException("El contrato " + contrato.getNumero() + " está anulado y no se puede modificar");
         }
+        suspensiones.verificarNoSuspendido(contrato);
         ContratoSireciEntity sireci = repositorio.findById(contratoId).orElseGet(() -> new ContratoSireciEntity(contrato));
         sireci.setObservacionesSireci(Textos.limpiar(peticion.getObservacionesSireci()));
         sireci.setVecesReportadoPrevias(peticion.getVecesReportadoPrevias() == null ? 0 : peticion.getVecesReportadoPrevias());

@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import co.edu.unicauca.contratacionvri.suspension.fachadaServicios.servicios.IVerificadorSuspension;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.PagoEntity;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.PagoRepositorio;
@@ -30,6 +31,7 @@ public class PagoServicio {
     private final PagoRepositorio repositorio;
     private final ContratoDetalleSoporte soporte;
     private final UsuarioActual usuarioActual;
+    private final IVerificadorSuspension suspensiones;
 
     public List<PagoDTORespuesta> listar(Long contratoId) {
         soporte.contrato(contratoId);
@@ -91,10 +93,12 @@ public class PagoServicio {
 
     /**
      * Entre el inicio y el fin de la ejecución: la fecha de terminación si ya se registró; si no, la
-     * terminación estimada (inicio + plazo total con las adiciones en tiempo − 1).
+     * terminación estimada (inicio + plazo total con las adiciones en tiempo − 1). Y fuera de las
+     * suspensiones del contrato, también de las ya terminadas: en ellas la ejecución estuvo detenida.
      */
     private void validarFecha(ContratoEntity contrato, PagoDTOPeticion p) {
         ContratoDetalleSoporte.noAnteriorA(p.getFecha(), "del pago", contrato.getFechaInicio(), "inicio");
+        suspensiones.validarFechaFueraDeSuspension(contrato, p.getFecha(), "del pago");
         LocalDate fin = soporte.finEjecucion(contrato);
         if (p.getFecha() != null && fin != null && p.getFecha().isAfter(fin)) {
             throw new ReglaNegocioException("La fecha del pago (" + p.getFecha().format(ContratoDetalleSoporte.FECHA)
