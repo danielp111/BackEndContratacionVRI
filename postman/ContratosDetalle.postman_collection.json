@@ -2024,7 +2024,7 @@
           }
         },
         {
-          "name": "5.4 Rechazar un pago que deja el saldo negativo",
+          "name": "5.4 Rechazar una corrección del pago 2 que deja el saldo negativo",
           "event": [
             {
               "listen": "test",
@@ -2038,17 +2038,17 @@
             }
           ],
           "request": {
-            "method": "POST",
+            "method": "PUT",
             "header": [
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos",
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos/{{pago2}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"valor\": 5000001,\n  \"fecha\": \"{{anio}}-06-12\"\n}"
+              "raw": "{\n  \"valor\": 8000001,\n  \"fecha\": \"{{anio}}-05-12\"\n}"
             }
           }
         },
@@ -2082,17 +2082,15 @@
           }
         },
         {
-          "name": "5.6 Pago 3: más de los pactados, avisa",
+          "name": "5.6 Pago 3: más de los pactados, se rechaza",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
-                  "const r = pm.response.json();",
-                  "pm.collectionVariables.set('pago3', r.id);",
-                  "pm.test('Aviso de pagos pactados', () => pm.expect(r.advertencias[0]).to.eql('El contrato pactó 2 pagos y este es el pago 3'));"
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include('pactó 2 pagos y ya los tiene registrados: no admite el pago 3'));"
                 ]
               }
             }
@@ -2113,7 +2111,60 @@
           }
         },
         {
-          "name": "5.7 Borrar el último pago",
+          "name": "5.7 Los pagos pactados no bajan de los registrados (error en el campo)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "const anio = pm.collectionVariables.get('anio');",
+                  "const datos = {",
+                  "    responsableId: v('abogadoId'), objeto: 'Contrato con detalle D' + pm.collectionVariables.get('sufijo'),",
+                  "    claseContratoId: v('claseId'), contratistaId: v('contratistaId'), ordenadorGastoId: v('ordenadorId'),",
+                  "    tipoSeguimientoId: v('supervisorId'), valorSinIva: 10000000, iva: 0, plazoDias: 100, numeroPagos: 1,",
+                  "    presupuesto: {",
+                  "        rubroId: v('rubroId'), proyectoId: v('proyectoId'), fuenteFinanciacionId: v('fuenteId'),",
+                  "        recursosDeConvenio: false, dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI',",
+                  "        tipoAnticipoId: v('anticipoId'), valorAnticipo: 1000000",
+                  "    }",
+                  "};",
+                  "",
+                  "datos.fechaSuscripcion = anio + '-03-10';",
+                  "datos.fechaInicio = anio + '-03-12';",
+                  "pm.variables.set('cuerpo', JSON.stringify(datos));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Error en numeroPagos', () => pm.expect(pm.response.json().errores.numeroPagos).to.include('no puede ser menor que 2'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
+          "name": "5.7b Borrar el último pago",
           "event": [
             {
               "listen": "test",
@@ -2128,7 +2179,38 @@
           "request": {
             "method": "DELETE",
             "header": [],
-            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos/{{pago3}}"
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos/{{pago2}}"
+          }
+        },
+        {
+          "name": "5.7c Registrar de nuevo el pago 2 (el último pactado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('pago2', r.id);",
+                  "pm.test('Es el pago 2, sin avisos', () => { pm.expect(r.numero).to.eql(2); pm.expect(r.advertencias).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 3000000,\n  \"fecha\": \"{{anio}}-05-12\"\n}"
+            }
           }
         },
         {
@@ -2253,15 +2335,15 @@
           }
         },
         {
-          "name": "6.5 Con acta final, un pago pactado no se borra",
+          "name": "6.5 Liquidado: no se borran pagos",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include(\"ya tiene acta final\"));"
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Liquidado: no admite cambios en sus pagos', () => pm.expect(pm.response.json().mensaje).to.include('está liquidado: no admite cambios en sus pagos'));"
                 ]
               }
             }
@@ -2270,6 +2352,64 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/contratos/{{contrato}}/pagos/{{pago2}}"
+          }
+        },
+        {
+          "name": "6.5b Liquidado: no se registran pagos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Liquidado: no admite cambios en sus pagos', () => pm.expect(pm.response.json().mensaje).to.include('está liquidado: no admite cambios en sus pagos'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 1000,\n  \"fecha\": \"{{anio}}-07-01\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6.5c Liquidado: no se corrigen pagos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Liquidado: no admite cambios en sus pagos', () => pm.expect(pm.response.json().mensaje).to.include('está liquidado: no admite cambios en sus pagos'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/pagos/{{pago2}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 3000000,\n  \"fecha\": \"{{anio}}-05-12\"\n}"
+            }
           }
         },
         {
