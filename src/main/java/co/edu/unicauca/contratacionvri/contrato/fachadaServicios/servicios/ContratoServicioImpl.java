@@ -224,6 +224,7 @@ public class ContratoServicioImpl implements IContratoServicio {
                     + ") no se puede cambiar");
         }
         asignarDatos(contrato, peticion);
+        soporte.validarAdicionesContraValorInicial(contrato);
         suspensiones.validarTerminacion(contrato);
         validarPagosParaActaFinal(contrato);
         contrato.recalcularEstado(hoy());
@@ -358,7 +359,10 @@ public class ContratoServicioImpl implements IContratoServicio {
         pr.setValorAnticipo(valorAnticipo(pr.getTipoAnticipo(), p.getValorAnticipo(), c.getValorInicial()));
     }
 
-    /** "No pactados" exige 0; "Anticipo" o "Pago anticipado" exigen un valor que no supere el valor inicial. */
+    /**
+     * "No pactados" exige 0; "Anticipo" o "Pago anticipado" exigen un valor que no supere el 50 % del
+     * valor inicial (valor sin IVA + IVA).
+     */
     private static BigDecimal valorAnticipo(CatalogoItemEntity tipo, BigDecimal valor, BigDecimal valorInicial) {
         boolean hayValor = valor != null && valor.signum() != 0;
         if (tipo == null) {
@@ -376,10 +380,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         if (!hayValor) {
             throw new ReglaNegocioException("El anticipo '" + tipo.getEtiqueta() + "' exige su valor");
         }
-        if (valorInicial != null && valor.compareTo(valorInicial) > 0) {
-            throw new ReglaNegocioException("El valor del anticipo (" + valor.toPlainString()
-                    + ") no puede superar el valor inicial del contrato (" + valorInicial.toPlainString() + ")");
-        }
+        ContratoDetalleSoporte.noSuperaLaMitad(valor, valorInicial, "del anticipo");
         return valor;
     }
 

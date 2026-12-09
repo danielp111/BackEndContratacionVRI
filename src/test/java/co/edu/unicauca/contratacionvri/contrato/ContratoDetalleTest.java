@@ -393,6 +393,31 @@ class ContratoDetalleTest extends ContratoPruebaBase {
         }
 
         @Test
+        void cadaAdicionEnValorNoSuperaLaMitadDelValorInicial() throws Exception {
+            long c = contratoEnEjecucion();
+            // Valor inicial: 10.000.000 sin IVA + 0 de IVA; tope de cada adición: 5.000.000.
+            enviar("POST", url(c, "modificaciones"), adicion(enValor, 5000001, null, fecha(6, 1)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value("El valor de la adición (5000001) no puede superar el 50 % "
+                            + "del valor inicial del contrato (5000000 de 10000000)"));
+            enviar("POST", url(c, "modificaciones"), adicion(enValorYTiempo, 5000001, 10, fecha(6, 1)))
+                    .andExpect(status().isBadRequest());
+            long adicionId = idDe(enviar("POST", url(c, "modificaciones"), adicion(enValor, 5000000, null, fecha(6, 1)))
+                    .andExpect(status().isCreated()));
+            enviar("PUT", url(c, "modificaciones/" + adicionId), adicion(enValor, 5000001, null, fecha(6, 1)))
+                    .andExpect(status().isBadRequest());
+
+            // Con la adición registrada, el valor del contrato no puede bajar de su doble.
+            Map<String, Object> p = enEjecucion();
+            p.put("valorSinIva", 9999999);
+            enviar("PUT", URL + "/" + c, p).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.mensaje").value(containsString("debajo del doble de su mayor adición en valor (5000000)")));
+            p.put("valorSinIva", 9000000);
+            p.put("iva", 1000000);
+            enviar("PUT", URL + "/" + c, p).andExpect(status().isOk());
+        }
+
+        @Test
         void noSeBorraUnaAdicionYaPagada() throws Exception {
             long c = contratoEnEjecucion();
             long adicionId = idDe(enviar("POST", url(c, "modificaciones"), adicion(enValor, 2000000, null, fecha(4, 1))));

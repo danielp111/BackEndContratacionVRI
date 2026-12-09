@@ -1130,6 +1130,65 @@
           }
         },
         {
+          "name": "2.4b El anticipo no supera el 50 % del valor inicial",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const anio = Number(pm.collectionVariables.get('anio'));",
+                  "const v = k => Number(pm.collectionVariables.get(k));",
+                  "function completo() {",
+                  "    return {",
+                  "        responsableId: v('abogadoId'),",
+                  "        objeto: 'Prestar servicios profesionales de apoyo C' + pm.collectionVariables.get('sufijo'),",
+                  "        claseContratoId: v('claseServiciosId'),",
+                  "        contratistaId: v('contratistaId'),",
+                  "        ordenadorGastoId: v('ordenadorId'),",
+                  "        tipoSeguimientoId: v('supervisorId'),",
+                  "        valorSinIva: 10000000, iva: 0, plazoDias: 120, numeroPagos: 1,",
+                  "        presupuesto: {",
+                  "            rubroId: v('rubroId'), proyectoId: v('proyectoId'), paa: 'PAA-15',",
+                  "            fuenteFinanciacionId: v('fuenteId'), recursosDeConvenio: false,",
+                  "            dependenciaSolicitanteId: v('dependenciaId'), naturalezaGasto: 'SPI',",
+                  "            tipoAnticipoId: v('anticipoId')",
+                  "        }",
+                  "    };",
+                  "}",
+                  "function enviar(cuerpo) { pm.variables.set('cuerpo', JSON.stringify(cuerpo)); }",
+                  "",
+                  "const c = completo(); c.presupuesto.valorAnticipo = 5000001; enviar(c);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explica la regla', () => pm.expect(pm.response.json().mensaje).to.include('no puede superar el 50 % del valor inicial del contrato (5000000 de 10000000)'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{{cuerpo}}"
+            }
+          }
+        },
+        {
           "name": "2.5a Guardar el tipo de seguimiento y designar el supervisor (la suscripción lo exige)",
           "event": [
             {
