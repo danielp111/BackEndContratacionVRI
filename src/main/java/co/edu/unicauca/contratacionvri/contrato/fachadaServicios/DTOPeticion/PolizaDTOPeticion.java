@@ -24,4 +24,12 @@ public class PolizaDTOPeticion {
     private Long aseguradoraId;
 
     private LocalDate vigenciaHasta;
+
+    /** Opcional (lista GET /api/tipos-garantia). */
+    @Positive(message = "El tipo de garantía debe ser un identificador válido")
+    private Long tipoGarantiaId;
+
+    /** Opcional (lista GET /api/riesgos-asegurados; no admite la 99999998). */
+    @Positive(message = "Los riesgos asegurados deben ser un identificador válido")
+    private Long riesgoAseguradoId;
 }
