@@ -24,6 +24,10 @@ import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CodigoCatal
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.repositorios.CatalogoRepositorio;
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CatalogoItemEntity;
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.repositorios.CatalogoItemRepositorio;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.modelos.RiesgoAseguradoEntity;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.modelos.TipoGarantiaEntity;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.repositorios.RiesgoAseguradoRepositorio;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.repositorios.TipoGarantiaRepositorio;
 import co.edu.unicauca.contratacionvri.ordenador.accesoADatos.modelos.OrdenadorGastoEntity;
 import co.edu.unicauca.contratacionvri.ordenador.accesoADatos.repositorios.OrdenadorGastoRepositorio;
 import co.edu.unicauca.contratacionvri.tercero.accesoADatos.modelos.PersonaNaturalEntity;
@@ -454,5 +458,44 @@ class CargaInicialTest {
 
         assertThat(clases.count()).isEqualTo(32);
         assertThat(clase(AmbitoClase.CONTRATO, 13).getActivo()).as("no se reactiva").isFalse();
+    }
+
+    @Autowired
+    private TipoGarantiaRepositorio tiposGarantia;
+
+    @Autowired
+    private RiesgoAseguradoRepositorio riesgos;
+
+    private String riesgo(int codigo) {
+        return riesgos.findAll().stream().filter(r -> r.getCodigo() == codigo).findFirst().orElseThrow().getNombre();
+    }
+
+    @Test
+    @Order(9)
+    void cargaLasListasDelSireciDeGarantiasYRiesgosConElTextoExacto() {
+        assertThat(tiposGarantia.findAllByOrderByCodigo()).extracting(TipoGarantiaEntity::getEtiqueta).containsExactly(
+                "1 PÓLIZA", "2 FIDUCIA MERCANTIL EN GARANTÍA", "3 GARANTÍAS BANCARIAS A PRIMER REQUERIMIENTO",
+                "4 ENDOSO EN GARANTÍA DE TÍTULOS VALORES", "5 DEPÓSITO DE DINERO EN GARANTÍA", "6 NO CONSTITUYÓ GARANTÍAS");
+
+        assertThat(riesgos.count()).isEqualTo(55);
+        assertThat(riesgos.findAllByCodigoNotOrderByCodigo(RiesgoAseguradoEntity.CODIGO_SIN_INFORMACION))
+                .as("se escogen 54: sin el 99999998").hasSize(54)
+                .extracting(RiesgoAseguradoEntity::getCodigo)
+                .startsWith(1, 2, 3).contains(26, 30, 40, 51, 61, 66, 70, 76, 79, 85, 87, 91)
+                .doesNotContain(27, 31, 52, 60, 67, 75, 80, 90);
+        assertThat(riesgo(7)).as("errores de ortografía del SIRECI")
+                .isEqualTo("CALIDAD_CORRECTO FUNCIONAMIENTO DE LOS BIENES SUMISTRADOS");
+        assertThat(riesgo(22)).as("doble espacio")
+                .isEqualTo("SERIEDAD D LA OFERTA + CUMPLIM + BUEN MANEJO_CORRECTA INVER  DL ANTICIPO");
+        assertThat(riesgo(91)).isEqualTo("CALIDAD_CORRECTO FUNCIONAM D LOS BIENES SUMIN  + CALIDAD DL SERVICIO");
+        assertThat(riesgo(49)).as("mismo texto en la lista oficial").isEqualTo(riesgo(50));
+        assertThat(riesgo(64)).isEqualTo(riesgo(65));
+        assertThat(riesgo(RiesgoAseguradoEntity.CODIGO_SIN_INFORMACION))
+                .isEqualTo("NO SE DILIGENCIA INFORMACIÓN PARA ESTE FORMULARIO EN ESTE PERÍODO DE REPORTE");
+
+        volverACargarDataSql();
+
+        assertThat(tiposGarantia.count()).as("volver a cargar no duplica").isEqualTo(6);
+        assertThat(riesgos.count()).isEqualTo(55);
     }
 }

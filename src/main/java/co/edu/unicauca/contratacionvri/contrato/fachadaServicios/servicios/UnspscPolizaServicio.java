@@ -19,6 +19,10 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.Un
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.modelos.RiesgoAseguradoEntity;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.modelos.TipoGarantiaEntity;
+import co.edu.unicauca.contratacionvri.garantia.fachadaServicios.servicios.IRiesgoAseguradoServicio;
+import co.edu.unicauca.contratacionvri.garantia.fachadaServicios.servicios.ITipoGarantiaServicio;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -33,6 +37,8 @@ public class UnspscPolizaServicio {
     private final ContratoUnspscRepositorio unspscRepositorio;
     private final PolizaRepositorio polizaRepositorio;
     private final ICatalogoItemServicio catalogoServicio;
+    private final ITipoGarantiaServicio tiposGarantia;
+    private final IRiesgoAseguradoServicio riesgosAsegurados;
     private final ContratoDetalleSoporte soporte;
 
     // ------------------------------------------------------------------ UNSPSC
@@ -94,6 +100,7 @@ public class UnspscPolizaServicio {
         poliza.setAseguradora(catalogoServicio.validarItem(p.getAseguradoraId(), CodigoCatalogo.ASEGURADORA));
         poliza.setNumero(numero);
         poliza.setVigenciaHasta(p.getVigenciaHasta());
+        asignarGarantia(poliza, p);
         return aRespuesta(polizaRepositorio.save(poliza));
     }
 
@@ -110,6 +117,7 @@ public class UnspscPolizaServicio {
         }
         poliza.setNumero(numero);
         poliza.setVigenciaHasta(p.getVigenciaHasta());
+        asignarGarantia(poliza, p);
         return aRespuesta(polizaRepositorio.save(poliza));
     }
 
@@ -117,6 +125,15 @@ public class UnspscPolizaServicio {
     public void eliminarPoliza(Long contratoId, Long id) {
         soporte.contratoEditable(contratoId);
         polizaRepositorio.delete(buscarPoliza(contratoId, id));
+    }
+
+    /**
+     * Tipo de garantía y riesgos asegurados (opcionales). El PUT es un formulario completo: si no
+     * vienen, quedan vacíos. Un id que no existe, o la combinación 99999998, da 400.
+     */
+    private void asignarGarantia(PolizaEntity poliza, PolizaDTOPeticion p) {
+        poliza.setTipoGarantia(tiposGarantia.obtenerTipoGarantiaValido(p.getTipoGarantiaId(), poliza.getTipoGarantia()));
+        poliza.setRiesgoAsegurado(riesgosAsegurados.obtenerRiesgoValido(p.getRiesgoAseguradoId(), poliza.getRiesgoAsegurado()));
     }
 
     private PolizaEntity buscarPoliza(Long contratoId, Long id) {
@@ -129,7 +146,11 @@ public class UnspscPolizaServicio {
     }
 
     private static PolizaDTORespuesta aRespuesta(PolizaEntity p) {
+        TipoGarantiaEntity tipo = p.getTipoGarantia();
+        RiesgoAseguradoEntity riesgo = p.getRiesgoAsegurado();
         return new PolizaDTORespuesta(p.getId(), p.getNumero(), p.getAseguradora().getId(), p.getAseguradora().getNombre(),
-                p.getVigenciaHasta());
+                p.getVigenciaHasta(),
+                tipo == null ? null : tipo.getId(), tipo == null ? null : tipo.getEtiqueta(),
+                riesgo == null ? null : riesgo.getId(), riesgo == null ? null : riesgo.getEtiqueta());
     }
 }

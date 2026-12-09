@@ -4,6 +4,8 @@ import java.time.LocalDate;
 
 import co.edu.unicauca.contratacionvri.catalogo.accesoADatos.modelos.CatalogoItemEntity;
 import co.edu.unicauca.contratacionvri.comun.accesoADatos.EntidadAuditable;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.modelos.RiesgoAseguradoEntity;
+import co.edu.unicauca.contratacionvri.garantia.accesoADatos.modelos.TipoGarantiaEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -48,6 +50,16 @@ public class PolizaEntity extends EntidadAuditable {
 
     @Column(name = "vigencia_hasta")
     private LocalDate vigenciaHasta;
+
+    /** Tipo de garantía del SIRECI (F5.4, columna N). Opcional: las pólizas anteriores no lo tienen. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tipo_garantia_id", foreignKey = @ForeignKey(name = "fk_poliza_tipo_garantia"))
+    private TipoGarantiaEntity tipoGarantia;
+
+    /** Combinación de riesgos asegurados del SIRECI (F5.4, columna O). Opcional. Nunca la 99999998. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "riesgo_asegurado_id", foreignKey = @ForeignKey(name = "fk_poliza_riesgo_asegurado"))
+    private RiesgoAseguradoEntity riesgoAsegurado;
 
     public PolizaEntity(ContratoEntity contrato) {
         this.contrato = contrato;

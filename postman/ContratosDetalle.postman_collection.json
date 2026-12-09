@@ -63,6 +63,14 @@
       "value": ""
     },
     {
+      "key": "tipoGarantiaId",
+      "value": ""
+    },
+    {
+      "key": "riesgoAseguradoId",
+      "value": ""
+    },
+    {
       "key": "aseguradoraId",
       "value": ""
     },
@@ -423,6 +431,68 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/catalogos/ASEGURADORA/items?activo=true"
+          }
+        },
+        {
+          "name": "Tipos de garantía (SIRECI)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Los 6 tipos de la lista del SIRECI, por código', () => {",
+                  "    pm.expect(r.map(t => t.codigo)).to.eql([1, 2, 3, 4, 5, 6]);",
+                  "    pm.expect(r[0].etiqueta).to.eql('1 PÓLIZA');",
+                  "    pm.expect(r[5].nombre).to.eql('NO CONSTITUYÓ GARANTÍAS');",
+                  "});",
+                  "pm.collectionVariables.set('tipoGarantiaId', r[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tipos-garantia"
+          }
+        },
+        {
+          "name": "Riesgos asegurados (SIRECI)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const codigos = r.map(x => x.codigo);",
+                  "pm.test('Las 54 combinaciones que se escogen, sin la 99999998', () => {",
+                  "    pm.expect(r).to.have.lengthOf(54);",
+                  "    pm.expect(codigos).to.not.include(99999998);",
+                  "});",
+                  "pm.test('Ordenadas por código, sin renumerar', () => {",
+                  "    pm.expect(codigos).to.eql([...codigos].sort((a, b) => a - b));",
+                  "    pm.expect(codigos).to.include.members([26, 30, 40, 91]);",
+                  "    pm.expect(codigos).to.not.include(27);",
+                  "});",
+                  "const nombre = c => r.find(x => x.codigo === c).nombre;",
+                  "pm.test('Texto exacto del SIRECI (dobles espacios y textos repetidos incluidos)', () => {",
+                  "    pm.expect(nombre(22)).to.eql('SERIEDAD D LA OFERTA + CUMPLIM + BUEN MANEJO_CORRECTA INVER  DL ANTICIPO');",
+                  "    pm.expect(nombre(49)).to.eql(nombre(50));",
+                  "});",
+                  "pm.collectionVariables.set('riesgoAseguradoId', r.find(x => x.codigo === 12).id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/riesgos-asegurados"
           }
         },
         {
@@ -1683,7 +1753,11 @@
                   "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
                   "const r = pm.response.json();",
                   "pm.collectionVariables.set('poliza1', r.id);",
-                  "pm.test('Con su aseguradora', () => { pm.expect(r.numero).to.eql('CU-001'); pm.expect(r.aseguradoraNombre).to.eql(pm.collectionVariables.get('aseguradoraNombre')); });"
+                  "pm.test('Con su aseguradora', () => { pm.expect(r.numero).to.eql('CU-001'); pm.expect(r.aseguradoraNombre).to.eql(pm.collectionVariables.get('aseguradoraNombre')); });",
+                  "pm.test('Con el tipo de garantía y los riesgos del SIRECI', () => {",
+                  "    pm.expect(r.tipoGarantiaEtiqueta).to.eql('1 PÓLIZA');",
+                  "    pm.expect(r.riesgoAseguradoEtiqueta).to.eql('12 SERIEDAD D LA OFERTA + CUMPLIMIENTO');",
+                  "});"
                 ]
               }
             }
@@ -1699,7 +1773,7 @@
             "url": "{{baseUrl}}/contratos/{{contrato}}/polizas",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"numero\": \"cu-001\",\n  \"aseguradoraId\": {{aseguradoraId}},\n  \"vigenciaHasta\": \"{{anio}}-12-31\"\n}"
+              "raw": "{\n  \"numero\": \"cu-001\",\n  \"aseguradoraId\": {{aseguradoraId}},\n  \"vigenciaHasta\": \"{{anio}}-12-31\",\n  \"tipoGarantiaId\": {{tipoGarantiaId}},\n  \"riesgoAseguradoId\": {{riesgoAseguradoId}}\n}"
             }
           }
         },
@@ -1733,6 +1807,66 @@
           }
         },
         {
+          "name": "3.12b Rechazar riesgos asegurados que no existen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "const r = pm.response.json();",
+                  "pm.test('Explica la regla', () => pm.expect(r.mensaje).to.eql('La combinación de riesgos asegurados con id 999999999 no existe'));",
+                  "pm.test('El error va en el campo', () => pm.expect(r.errores.riesgoAseguradoId).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/polizas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CU-002\",\n  \"aseguradoraId\": {{aseguradoraId}},\n  \"riesgoAseguradoId\": 999999999\n}"
+            }
+          }
+        },
+        {
+          "name": "3.12c Rechazar un tipo de garantía que no existe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400', () => pm.response.to.have.status(400));",
+                  "pm.test('El error va en el campo', () => pm.expect(pm.response.json().errores.tipoGarantiaId).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/polizas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CU-002\",\n  \"aseguradoraId\": {{aseguradoraId}},\n  \"tipoGarantiaId\": 999999999\n}"
+            }
+          }
+        },
+        {
           "name": "3.13 Listar las pólizas",
           "event": [
             {
@@ -1741,7 +1875,12 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Una póliza', () => pm.expect(pm.response.json()).to.have.lengthOf(1));"
+                  "pm.test('Una póliza', () => pm.expect(pm.response.json()).to.have.lengthOf(1));",
+                  "pm.test('Con el tipo de garantía y los riesgos', () => {",
+                  "    const p = pm.response.json()[0];",
+                  "    pm.expect(p.tipoGarantiaId).to.eql(Number(pm.collectionVariables.get('tipoGarantiaId')));",
+                  "    pm.expect(p.riesgoAseguradoId).to.eql(Number(pm.collectionVariables.get('riesgoAseguradoId')));",
+                  "});"
                 ]
               }
             }
