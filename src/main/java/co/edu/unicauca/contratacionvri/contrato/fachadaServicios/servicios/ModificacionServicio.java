@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -13,6 +14,7 @@ import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.Modificacio
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ModificacionRepositorio;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ModificacionDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ModificacionDTORespuesta;
+import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ResumenContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
 import lombok.RequiredArgsConstructor;
@@ -101,8 +103,12 @@ public class ModificacionServicio {
         }
     }
 
+    /** Una adición en valor cambia el valor final: también el aviso de RP distintos del valor final. */
     private List<String> advertencias(ContratoEntity contrato) {
-        return soporte.advertenciaAdiciones(soporte.resumen(contrato));
+        ResumenContratoDTORespuesta resumen = soporte.resumen(contrato);
+        List<String> avisos = new ArrayList<>(soporte.advertenciaAdiciones(resumen));
+        avisos.addAll(soporte.advertenciaRpValorFinal(contrato, resumen));
+        return avisos;
     }
 
     private ModificacionEntity buscar(Long contratoId, Long id) {

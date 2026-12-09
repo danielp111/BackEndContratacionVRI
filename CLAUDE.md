@@ -128,6 +128,9 @@ Se calculan en el código (`CalculadoraResumen`, sin base de datos, probada con 
 ### Avisos (no bloquean; van en `advertencias`)
 - El contratista tiene otro contrato no anulado en el año: posible fraccionamiento.
 - La suma de los CDP con valor es menor que el valor final.
+- La suma de los RP con valor es distinta del valor final (valor inicial + adiciones en valor): "es menor que" o "supera" el valor final del contrato. Sale al guardar un RP, al registrar o editar una adición y en `GET /api/contratos/{id}`; solo si hay algún RP con valor y el contrato tiene valor final.
+- La suma de los RP con valor supera la suma de los CDP con valor. Sale al guardar un RP o un CDP (uno editado puede quedar por debajo) y en `GET /api/contratos/{id}`; solo si hay RP y CDP con valor.
+- Solo cuentan los CDP y RP con valor (los migrados del Excel solo traen el número). Los avisos de RP están en `ContratoDetalleSoporte` (`advertenciaRp`, `advertenciaRpValorFinal` y `advertenciaRpSuperaCdp`), junto a `advertenciaCdp`.
 - Las adiciones en valor superan el 50 % del valor inicial (límite de la Ley 80).
 - Se registra un pago más allá de los pactados.
 

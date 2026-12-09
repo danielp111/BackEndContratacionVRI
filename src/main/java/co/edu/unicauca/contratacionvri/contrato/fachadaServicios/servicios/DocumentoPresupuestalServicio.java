@@ -1,5 +1,6 @@
 package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -97,9 +98,17 @@ public class DocumentoPresupuestalServicio {
         d.setFecha(p.getFecha());
     }
 
+    /**
+     * Al guardar un CDP: el aviso de los CDP y, como un CDP editado puede quedar por debajo de los RP,
+     * el de RP mayores que los CDP. Al guardar un RP: los avisos de los RP.
+     */
     private List<String> advertencias(TipoDocumentoPresupuestal tipo, ContratoEntity contrato) {
-        return tipo == TipoDocumentoPresupuestal.CDP
-                ? soporte.advertenciaCdp(contrato, soporte.resumen(contrato)) : List.of();
+        if (tipo == TipoDocumentoPresupuestal.RP) {
+            return soporte.advertenciaRp(contrato, soporte.resumen(contrato));
+        }
+        List<String> avisos = new ArrayList<>(soporte.advertenciaCdp(contrato, soporte.resumen(contrato)));
+        avisos.addAll(soporte.advertenciaRpSuperaCdp(contrato));
+        return avisos;
     }
 
     private DocumentoPresupuestalEntity buscar(TipoDocumentoPresupuestal tipo, Long contratoId, Long id) {

@@ -139,6 +139,10 @@
       "value": ""
     },
     {
+      "key": "rp2",
+      "value": ""
+    },
+    {
       "key": "unspsc1",
       "value": ""
     },
@@ -1354,7 +1358,7 @@
           }
         },
         {
-          "name": "3.5 Agregar un RP (otra lista)",
+          "name": "3.5 Agregar un RP igual al valor final (otra lista): sin aviso",
           "event": [
             {
               "listen": "test",
@@ -1362,7 +1366,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('rp1', pm.response.json().id);"
+                  "pm.collectionVariables.set('rp1', pm.response.json().id);",
+                  "pm.test('Igual al valor final: sin avisos', () => pm.expect(pm.response.json().advertencias).to.eql([]));"
                 ]
               }
             }
@@ -1379,6 +1384,164 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"numero\": \"CDP-1234\",\n  \"valor\": 10000000\n}"
+            }
+          }
+        },
+        {
+          "name": "3.5b Un RP que supera el valor final y los CDP: avisa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set('rp2', r.id);",
+                  "pm.test('Avisa que supera el valor final y los CDP', () => pm.expect(r.advertencias).to.eql([\"La suma de los RP (11000000) supera el valor final del contrato (10000000)\", \"La suma de los RP (11000000) supera la suma de los CDP (10500000)\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/rp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"RP-0002\",\n  \"valor\": 1000000\n}"
+            }
+          }
+        },
+        {
+          "name": "3.5c El contrato muestra los avisos de RP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const a = pm.response.json().advertencias;",
+                  "pm.test('Trae los dos avisos de RP', () => { pm.expect(a).to.include(\"La suma de los RP (11000000) supera el valor final del contrato (10000000)\"); pm.expect(a).to.include(\"La suma de los RP (11000000) supera la suma de los CDP (10500000)\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}"
+          }
+        },
+        {
+          "name": "3.5d Bajar un CDP por debajo de los RP: avisa al guardar el CDP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "const a = pm.response.json().advertencias;",
+                  "pm.test('Avisa que los RP superan los CDP', () => pm.expect(a).to.include('La suma de los RP (11000000) supera la suma de los CDP (5000000)'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cdp/{{cdp1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-1234\",\n  \"valor\": 1000000,\n  \"fecha\": \"{{anio}}-02-21\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3.5e Devolver el CDP a su valor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/cdp/{{cdp1}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"CDP-1234\",\n  \"valor\": 6500000,\n  \"fecha\": \"{{anio}}-02-21\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3.5f Borrar el RP que sobraba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/rp/{{rp2}}"
+          }
+        },
+        {
+          "name": "3.5g Un RP sin valor no genera avisos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Sin avisos', () => pm.expect(pm.response.json().advertencias).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/contratos/{{contrato}}/rp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"RP-SIN-VALOR\"\n}"
             }
           }
         },

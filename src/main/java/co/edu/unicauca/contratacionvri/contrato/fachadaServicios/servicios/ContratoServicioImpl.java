@@ -653,6 +653,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         List<String> avisos = new ArrayList<>(advertencias(c));
         if (c.getId() != null && !c.estaAnulado()) {
             avisos.addAll(soporte.advertenciaCdp(c, resumen));
+            avisos.addAll(soporte.advertenciaRp(c, resumen));
             avisos.addAll(soporte.advertenciaAdiciones(resumen));
         }
         r.setAdvertencias(avisos);
