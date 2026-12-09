@@ -66,6 +66,38 @@ public class NumeracionServicioImpl implements INumeracionServicio {
     }
 
     @Override
+    @Transactional
+    public NumeroContrato registrarNumeroExistente(Long tipoContratoId, Integer anio, int consecutivo) {
+        TipoContratoEntity tipo = tipoRepositorio.findById(tipoContratoId).orElseThrow(() ->
+                new ReglaNegocioException("El tipo de contrato con id " + tipoContratoId + " no existe"));
+        if (consecutivo < 1) {
+            throw new ReglaNegocioException("El consecutivo debe ser mayor que cero", "consecutivo");
+        }
+        validarAnio(anio);
+        SerieDocumentalEntity serie = tipo.getSerie();
+        consecutivoRepositorio.asegurarFila(serie.getId(), anio);
+        ConsecutivoEntity fila = consecutivoRepositorio.bloquear(new ConsecutivoId(serie.getId(), anio))
+                .orElseThrow(() -> new IllegalStateException("No se pudo crear el consecutivo " + serie.getCodigo() + "/" + anio));
+        fila.alcanzar(consecutivo);
+        return new NumeroContrato(INumeracionServicio.formatear(serie.getCodigo(), consecutivo),
+                serie.getId(), serie.getCodigo(), anio, consecutivo);
+    }
+
+    @Override
+    public boolean tieneFormatoDelSistema(String numero) {
+        if (numero == null) {
+            return false;
+        }
+        int barra = numero.lastIndexOf('/');
+        if (barra <= 0) {
+            return false;
+        }
+        String digitos = numero.substring(barra + 1);
+        return digitos.length() >= 3 && digitos.chars().allMatch(Character::isDigit)
+                && serieRepositorio.existsByCodigoIgnoreCase(numero.substring(0, barra).trim());
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public ConsecutivoDTORespuesta consultarConsecutivo(Long serieId, Integer anio) {
         SerieDocumentalEntity serie = serieRepositorio.findById(serieId)

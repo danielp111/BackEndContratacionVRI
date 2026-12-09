@@ -8,6 +8,7 @@ import co.edu.unicauca.contratacionvri.comun.fachadaServicios.PaginaRespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoActualizarDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCierreDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCrearDTOPeticion;
+import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoMigradoDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.CampoContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ContratoResumenDTORespuesta;
@@ -20,6 +21,12 @@ public interface IContratoServicio {
      * número no se consume. El año debe ser el actual o hasta {@code vri.contrato.anios-atras} anteriores.
      */
     ContratoDTORespuesta crear(ContratoCrearDTOPeticion peticion);
+
+    /**
+     * Registra un contrato firmado antes de existir el sistema con su número original (consecutivo o
+     * número heredado), sin generar uno nuevo. Solo ADMIN. 409 si el número ya existe.
+     */
+    ContratoDTORespuesta crearMigrado(ContratoMigradoDTOPeticion peticion);
 
     ContratoDTORespuesta consultarPorId(Long id);
 

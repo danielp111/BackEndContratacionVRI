@@ -40,6 +40,7 @@ import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.PagoRe
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoActualizarDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCierreDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCrearDTOPeticion;
+import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoMigradoDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.PresupuestoDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.CampoContratoDTORespuesta;
@@ -49,6 +50,7 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.Pr
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ResumenContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.dependencia.fachadaServicios.servicios.IDependenciaServicio;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
+import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadYaExisteException;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.ReglaNegocioException;
 import co.edu.unicauca.contratacionvri.ordenador.accesoADatos.modelos.OrdenadorGastoEntity;
 import co.edu.unicauca.contratacionvri.ordenador.fachadaServicios.servicios.IOrdenadorGastoServicio;
@@ -149,6 +151,49 @@ public class ContratoServicioImpl implements IContratoServicio {
 
         NumeroContrato numero = numeracion.generarNumero(tipo.getId(), peticion.getAnio());
         contrato.asignarConsecutivo(numero.consecutivo());
+        return aRespuesta(repositorio.save(contrato));
+    }
+
+    /**
+     * Contrato firmado antes de existir el sistema, con su número original: el consecutivo (formato
+     * actual) o el número heredado (formato antiguo), uno de los dos. No genera un número nuevo. Con
+     * consecutivo, la serie continúa después del mayor número usado; con número heredado no se toca
+     * el consecutivo. El tipo y la serie pueden estar inactivos. Después se completa con el PUT.
+     */
+    @Override
+    @Transactional
+    public ContratoDTORespuesta crearMigrado(ContratoMigradoDTOPeticion peticion) {
+        String heredado = Textos.limpiar(peticion.getNumeroHeredado());
+        Integer consecutivo = peticion.getConsecutivo();
+        if ((heredado == null) == (consecutivo == null)) {
+            throw new ReglaNegocioException("Un contrato migrado lleva su número original: el consecutivo (formato "
+                    + "serie/NNN) o el número heredado (formato antiguo), uno de los dos", "numeroHeredado");
+        }
+        validarAnioDeMigracion(peticion.getAnio());
+        TipoContratoEntity tipo = tipoRepositorio.findById(peticion.getTipoContratoId()).orElseThrow(() ->
+                new ReglaNegocioException("El tipo de contrato con id " + peticion.getTipoContratoId() + " no existe"));
+        ContratoEntity contrato = new ContratoEntity(tipo, tipo.getSerie(), peticion.getAnio());
+        if (heredado != null) {
+            if (numeracion.tieneFormatoDelSistema(heredado)) {
+                throw new ReglaNegocioException("El número " + heredado + " tiene el formato del sistema (serie/NNN): "
+                        + "regístrelo con su consecutivo, no como número heredado", "numeroHeredado");
+            }
+            if (repositorio.existsByNumeroHeredado(heredado)) {
+                throw new EntidadYaExisteException("Ya existe un contrato con el número heredado " + heredado);
+            }
+            contrato.asignarNumeroHeredado(heredado);
+        }
+        asignarDatos(contrato, peticion);
+        contrato.recalcularEstado(hoy());
+
+        if (consecutivo != null) {
+            // Primero el bloqueo del consecutivo (serie, año); con él, nadie más registra ni genera ese número.
+            NumeroContrato numero = numeracion.registrarNumeroExistente(tipo.getId(), peticion.getAnio(), consecutivo);
+            if (repositorio.existsBySerieIdAndAnioAndConsecutivo(numero.serieId(), peticion.getAnio(), consecutivo)) {
+                throw new EntidadYaExisteException("Ya existe el contrato " + numero.numero() + " de " + peticion.getAnio());
+            }
+            contrato.asignarConsecutivo(consecutivo);
+        }
         return aRespuesta(repositorio.save(contrato));
     }
 
@@ -463,6 +508,15 @@ public class ContratoServicioImpl implements IContratoServicio {
         return LocalDate.now(reloj);
     }
 
+    /** Un contrato migrado ya se firmó: su año va de 2000 al año actual. */
+    private void validarAnioDeMigracion(Integer anio) {
+        int actual = hoy().getYear();
+        if (anio < INumeracionServicio.ANIO_MINIMO || anio > actual) {
+            throw new ReglaNegocioException("El año de un contrato migrado debe estar entre "
+                    + INumeracionServicio.ANIO_MINIMO + " y " + actual, "anio");
+        }
+    }
+
     private void validarAnioDeCreacion(Integer anio) {
         int actual = hoy().getYear();
         int desde = actual - aniosAtras;
@@ -555,6 +609,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         return ContratoEspecificaciones.Criterios.builder()
                 .serieCodigo(serie)
                 .consecutivo(consecutivo)
+                .numeroHeredado(escaparLike(numero))
                 .anio(f.getAnio())
                 .estado(f.getEstado())
                 .tipoContratoId(f.getTipoContratoId())
@@ -632,6 +687,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         r.setSerieCodigo(c.getSerie().getCodigo());
         r.setAnio(c.getAnio());
         r.setConsecutivo(c.getConsecutivo());
+        r.setNumeroHeredado(c.getNumeroHeredado());
         r.setEstado(c.getEstado());
         r.setTipoContratoId(c.getTipoContrato().getId());
         r.setTipoContratoNombre(c.getTipoContrato().getNombre());
@@ -711,6 +767,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         ContratoResumenDTORespuesta r = new ContratoResumenDTORespuesta();
         r.setId(c.getId());
         r.setNumero(c.getNumero());
+        r.setNumeroHeredado(c.getNumeroHeredado());
         r.setAnio(c.getAnio());
         r.setEstado(c.getEstado());
         r.setTipoContratoNombre(c.getTipoContrato().getNombre());

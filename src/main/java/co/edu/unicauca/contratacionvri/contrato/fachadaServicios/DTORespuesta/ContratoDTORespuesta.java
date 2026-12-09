@@ -22,11 +22,14 @@ import lombok.Setter;
 public class ContratoDTORespuesta {
 
     private Long id;
-    /** "6.1-17.13/023". */
+    /** "6.1-17.13/023", o el número heredado de un contrato migrado ("11 de 2015"). */
     private String numero;
     private String serieCodigo;
     private Integer anio;
+    /** Nulo en los contratos migrados con número heredado. */
     private Integer consecutivo;
+    /** Número original de un contrato migrado con formato antiguo; nulo en los demás. */
+    private String numeroHeredado;
     private EstadoContrato estado;
 
     private Long tipoContratoId;

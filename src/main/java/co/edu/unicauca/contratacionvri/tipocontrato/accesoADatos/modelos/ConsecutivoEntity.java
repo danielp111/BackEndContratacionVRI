@@ -64,6 +64,16 @@ public class ConsecutivoEntity extends EntidadAuditable implements Persistable<C
         return ultimoNumero;
     }
 
+    /**
+     * Un número ya usado (contrato migrado con su número original): el último sube hasta él si es
+     * mayor, así el siguiente contrato nuevo nunca lo repite. Solo con la fila bloqueada.
+     */
+    public void alcanzar(int numero) {
+        if (numero > ultimoNumero) {
+            ultimoNumero = numero;
+        }
+    }
+
     @Override
     public boolean isNew() {
         return nuevo;
