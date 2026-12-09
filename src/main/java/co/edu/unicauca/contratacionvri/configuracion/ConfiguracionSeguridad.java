@@ -67,6 +67,8 @@ public class ConfiguracionSeguridad {
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         // El abogado crea el contrato (a su nombre) y obtiene el número; el ADMIN no.
                         .requestMatchers(HttpMethod.POST, "/api/contratos").hasRole(ABOGADO.name())
+                        // Contratos migrados (firmados antes del sistema, con su número original): solo el ADMIN.
+                        .requestMatchers(HttpMethod.POST, "/api/contratos/migrados").hasRole(ADMIN.name())
                         // Anular y las observaciones (agregar y resolver) son del ADMIN; el abogado las lee.
                         .requestMatchers("/api/contratos/*/anular").hasRole(ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/api/contratos/*/observaciones").hasRole(ADMIN.name())

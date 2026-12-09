@@ -95,7 +95,8 @@ public class EstadisticaServicioImpl implements IEstadisticaServicio {
                                                               List<FilaContratoFecha> filas) {
         List<ContratoFechaDTORespuesta> contratos = filas.stream()
                 .map(f -> new ContratoFechaDTORespuesta(f.getId(),
-                        INumeracionServicio.formatear(f.getSerie(), f.getConsecutivo()), f.getAnio(),
+                        f.getHeredado() != null ? f.getHeredado()
+                                : INumeracionServicio.formatear(f.getSerie(), f.getConsecutivo()), f.getAnio(),
                         EstadoContrato.valueOf(f.getEstado()), f.getObjeto(), f.getContratista(), f.getFecha()))
                 .toList();
         return new ConteoPorFechaDTORespuesta(desde, hasta, contratos.size(), contratos);

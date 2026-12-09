@@ -12,7 +12,11 @@ public interface FilaContratoFecha {
 
     String getSerie();
 
+    /** Nulo en los contratos migrados con número heredado. */
     Integer getConsecutivo();
+
+    /** Número original de un contrato migrado con formato antiguo; nulo en los demás. */
+    String getHeredado();
 
     Integer getAnio();
 

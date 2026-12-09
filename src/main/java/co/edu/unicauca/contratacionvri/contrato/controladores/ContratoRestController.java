@@ -23,6 +23,7 @@ import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.Con
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoAnularDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCierreDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoCrearDTOPeticion;
+import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTOPeticion.ContratoMigradoDTOPeticion;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.CampoContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ContratoResumenDTORespuesta;
@@ -52,6 +53,18 @@ public class ContratoRestController {
         ContratoDTORespuesta creado = servicio.crear(peticion);
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(creado.getId()).toUri();
+        return ResponseEntity.created(ubicacion).body(creado);
+    }
+
+    /**
+     * POST /api/contratos/migrados (solo ADMIN): contrato firmado antes de existir el sistema, con su
+     * número original ({@code consecutivo} o {@code numeroHeredado}, uno de los dos).
+     */
+    @PostMapping(path = "/migrados", consumes = JSON)
+    public ResponseEntity<ContratoDTORespuesta> crearMigrado(@Valid @RequestBody ContratoMigradoDTOPeticion peticion) {
+        ContratoDTORespuesta creado = servicio.crearMigrado(peticion);
+        URI ubicacion = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/contratos/{id}").buildAndExpand(creado.getId()).toUri();
         return ResponseEntity.created(ubicacion).body(creado);
     }
 

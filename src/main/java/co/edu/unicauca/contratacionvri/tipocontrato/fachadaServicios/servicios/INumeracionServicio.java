@@ -19,6 +19,22 @@ public interface INumeracionServicio {
      */
     NumeroContrato generarNumero(Long tipoContratoId, Integer anio);
 
+    /**
+     * Registra un número que ya se usó (contrato migrado con su número original de serie y
+     * consecutivo): con la fila (serie, año) bloqueada, como {@link #generarNumero}, sube el último
+     * número hasta {@code consecutivo} si es mayor, para que el siguiente contrato nuevo continúe
+     * después. Un número menor o igual al último no lo cambia (p. ej. los del Excel que la carga
+     * inicial ya contó). El tipo y la serie pueden estar inactivos: son contratos históricos. Que el
+     * número no lo tenga otro contrato lo valida quien llama, después de esta llamada (ya con el bloqueo).
+     */
+    NumeroContrato registrarNumeroExistente(Long tipoContratoId, Integer anio, int consecutivo);
+
+    /**
+     * ¿El texto tiene el formato de número del sistema, "serie/NNN" con una serie documental
+     * existente (p. ej. "6.1-17.13/023")? Un número así no es heredado: se registra con su consecutivo.
+     */
+    boolean tieneFormatoDelSistema(String numero);
+
     /** Último número emitido de la serie en el año (0 si ninguno) y el que recibiría el próximo contrato. */
     ConsecutivoDTORespuesta consultarConsecutivo(Long serieId, Integer anio);
 

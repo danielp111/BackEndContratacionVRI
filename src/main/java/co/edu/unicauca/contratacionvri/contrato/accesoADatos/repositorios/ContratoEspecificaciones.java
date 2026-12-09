@@ -36,6 +36,8 @@ public final class ContratoEspecificaciones {
     public record Criterios(
             String serieCodigo,
             Integer consecutivo,
+            /** Texto del número, ya escapado para LIKE: también busca por parte del número heredado. */
+            String numeroHeredado,
             Integer anio,
             EstadoContrato estado,
             Long tipoContratoId,
@@ -55,13 +57,10 @@ public final class ContratoEspecificaciones {
             List<Predicate> p = new ArrayList<>();
             igual(p, cb, root.get("anio"), c.anio());
             igual(p, cb, root.get("estado"), c.estado());
-            igual(p, cb, root.get("consecutivo"), c.consecutivo());
+            numero(p, cb, root, c);
             igual(p, cb, root.get("tipoContrato").get("id"), c.tipoContratoId());
             igual(p, cb, root.get("claseContrato").get("id"), c.claseContratoId());
             igual(p, cb, root.get("responsable").get("id"), c.responsableId());
-            if (c.serieCodigo() != null) {
-                p.add(cb.equal(cb.lower(root.get("serie").get("codigo")), c.serieCodigo().toLowerCase(Locale.ROOT)));
-            }
             if (c.contratista() != null) {
                 Join<ContratoEntity, TerceroEntity> t = root.join("contratista", JoinType.INNER);
                 p.add(cb.or(
@@ -81,6 +80,25 @@ public final class ContratoEspecificaciones {
             }
             return cb.and(p.toArray(Predicate[]::new));
         };
+    }
+
+    /**
+     * El número: la serie y el consecutivo del sistema o, en los contratos migrados, parte del número
+     * heredado ("11 de 2015"). Cualquiera de los dos basta.
+     */
+    private static void numero(List<Predicate> p, CriteriaBuilder cb, Root<ContratoEntity> root, Criterios c) {
+        List<Predicate> delSistema = new ArrayList<>();
+        igual(delSistema, cb, root.get("consecutivo"), c.consecutivo());
+        if (c.serieCodigo() != null) {
+            delSistema.add(cb.equal(cb.lower(root.get("serie").get("codigo")), c.serieCodigo().toLowerCase(Locale.ROOT)));
+        }
+        if (c.numeroHeredado() == null) {
+            p.addAll(delSistema);
+            return;
+        }
+        Predicate heredado = cb.like(cb.lower(root.get("numeroHeredado")),
+                "%" + c.numeroHeredado().toLowerCase(Locale.ROOT) + "%", ESCAPE);
+        p.add(delSistema.isEmpty() ? heredado : cb.or(cb.and(delSistema.toArray(Predicate[]::new)), heredado));
     }
 
     private static void igual(List<Predicate> p, CriteriaBuilder cb, Path<?> campo, Object valor) {

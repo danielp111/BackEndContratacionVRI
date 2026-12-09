@@ -64,7 +64,7 @@ public interface ContratoRepositorio extends JpaRepository<ContratoEntity, Long>
             WHERE c.estado <> :anulado
               AND c.fechaSuscripcion IS NOT NULL AND c.fechaSuscripcion <= :corte
               AND (c.fechaActaFinal IS NULL OR c.fechaActaFinal >= :inicioPeriodo)
-            ORDER BY c.anio, c.serie.codigo, c.consecutivo
+            ORDER BY c.anio, c.serie.codigo, CASE WHEN c.consecutivo IS NULL THEN 1 ELSE 0 END, c.consecutivo, c.id
             """)
     List<ContratoEntity> buscarParaSireci(@Param("inicioPeriodo") LocalDate inicioPeriodo,
                                           @Param("corte") LocalDate corte,
@@ -99,6 +99,11 @@ public interface ContratoRepositorio extends JpaRepository<ContratoEntity, Long>
     boolean existsByTipoContratoId(Long tipoContratoId);
 
     boolean existsBySerieId(Long serieId);
+
+    /** Sin distinguir mayúsculas ni tildes (collation de la base). */
+    boolean existsByNumeroHeredado(String numeroHeredado);
+
+    boolean existsBySerieIdAndAnioAndConsecutivo(Long serieId, Integer anio, Integer consecutivo);
 
     boolean existsByOrdenadorGastoId(Long ordenadorGastoId);
 }

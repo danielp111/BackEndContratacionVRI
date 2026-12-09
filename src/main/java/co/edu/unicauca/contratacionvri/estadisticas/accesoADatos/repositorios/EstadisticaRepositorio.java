@@ -94,27 +94,27 @@ public interface EstadisticaRepositorio extends Repository<ContratoEntity, Long>
 
     /** Contratos con terminación pactada en el rango, por fecha y luego por número. */
     @Query(value = """
-            SELECT c.id AS id, s.codigo AS serie, c.consecutivo AS consecutivo, c.anio AS anio,
+            SELECT c.id AS id, s.codigo AS serie, c.consecutivo AS consecutivo, c.numero_heredado AS heredado, c.anio AS anio,
                    c.estado AS estado, c.objeto AS objeto, t.nombre_completo AS contratista,
                    c.fecha_terminacion_pactada AS fecha
             FROM contrato c
             JOIN serie_documental s ON s.id = c.serie_id
             LEFT JOIN tercero t ON t.id = c.contratista_id
             WHERE c.fecha_terminacion_pactada BETWEEN :desde AND :hasta AND c.estado <> 'ANULADO'
-            ORDER BY c.fecha_terminacion_pactada, c.anio, s.codigo, c.consecutivo
+            ORDER BY c.fecha_terminacion_pactada, c.anio, s.codigo, c.consecutivo IS NULL, c.consecutivo, c.id
             """, nativeQuery = true)
     List<FilaContratoFecha> listarPorTerminacionPactada(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 
     /** Contratos con terminación (real) en el rango, por fecha y luego por número. */
     @Query(value = """
-            SELECT c.id AS id, s.codigo AS serie, c.consecutivo AS consecutivo, c.anio AS anio,
+            SELECT c.id AS id, s.codigo AS serie, c.consecutivo AS consecutivo, c.numero_heredado AS heredado, c.anio AS anio,
                    c.estado AS estado, c.objeto AS objeto, t.nombre_completo AS contratista,
                    c.fecha_terminacion AS fecha
             FROM contrato c
             JOIN serie_documental s ON s.id = c.serie_id
             LEFT JOIN tercero t ON t.id = c.contratista_id
             WHERE c.fecha_terminacion BETWEEN :desde AND :hasta AND c.estado <> 'ANULADO'
-            ORDER BY c.fecha_terminacion, c.anio, s.codigo, c.consecutivo
+            ORDER BY c.fecha_terminacion, c.anio, s.codigo, c.consecutivo IS NULL, c.consecutivo, c.id
             """, nativeQuery = true)
     List<FilaContratoFecha> listarPorTerminacion(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 }

@@ -147,8 +147,15 @@ public final class CalculadoraFilaSireci {
         return new Resultado(f, avisos);
     }
 
-    /** "6.1-17.13/023", o "AN25-6.1-17.13/023" si el contrato es de 2025 y el reporte de un año posterior. */
+    /**
+     * "6.1-17.13/023", o "AN25-6.1-17.13/023" si el contrato es de 2025 y el reporte de un año posterior.
+     * Un contrato migrado con número heredado se reporta exactamente con ese número, sin prefijo: así lo
+     * conoce la Contraloría.
+     */
     public static String numeroReportado(ContratoEntity c, int anioReporte) {
+        if (c.getNumeroHeredado() != null) {
+            return c.getNumeroHeredado();
+        }
         if (c.getAnio() < anioReporte) {
             return "AN" + String.format("%02d", c.getAnio() % 100) + "-" + c.getNumero();
         }
