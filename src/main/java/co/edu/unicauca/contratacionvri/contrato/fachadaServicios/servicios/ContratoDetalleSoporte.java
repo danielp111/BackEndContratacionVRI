@@ -3,6 +3,7 @@ package co.edu.unicauca.contratacionvri.contrato.fachadaServicios.servicios;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import co.edu.unicauca.contratacionvri.comun.utilidades.Textos;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.modelos.ContratoEntity;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ContratoCdpRepositorio;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ContratoRepositorio;
+import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ContratoRpRepositorio;
 import co.edu.unicauca.contratacionvri.contrato.accesoADatos.repositorios.ModificacionRepositorio;
 import co.edu.unicauca.contratacionvri.contrato.fachadaServicios.DTORespuesta.ResumenContratoDTORespuesta;
 import co.edu.unicauca.contratacionvri.excepciones.excepcionesPropias.EntidadNoExisteException;
@@ -29,6 +31,7 @@ public class ContratoDetalleSoporte {
     private final ContratoRepositorio contratoRepositorio;
     private final ResumenContratoServicio resumenServicio;
     private final ContratoCdpRepositorio cdpRepositorio;
+    private final ContratoRpRepositorio rpRepositorio;
     private final ModificacionRepositorio modificacionRepositorio;
     private final ControlAccesoContratos acceso;
     private final IVerificadorSuspension suspensiones;
@@ -131,6 +134,52 @@ public class ContratoDetalleSoporte {
         }
         return List.of("La suma de los CDP (" + dinero(suma) + ") es menor que el valor final del contrato ("
                 + dinero(valorFinal) + ")");
+    }
+
+    /**
+     * Avisos (no bloquean) de los RP: los de {@link #advertenciaRpValorFinal} y
+     * {@link #advertenciaRpSuperaCdp}. Solo cuentan los RP y CDP con valor (los migrados del Excel solo
+     * traen el número); sin ningún RP con valor no hay avisos.
+     */
+    public List<String> advertenciaRp(ContratoEntity contrato, ResumenContratoDTORespuesta resumen) {
+        List<String> avisos = new ArrayList<>(advertenciaRpValorFinal(contrato, resumen));
+        avisos.addAll(advertenciaRpSuperaCdp(contrato));
+        return avisos;
+    }
+
+    /**
+     * Aviso (no bloquea) si la suma de los RP con valor es distinta del valor final del contrato (valor
+     * inicial + adiciones en valor): menor o mayor. Sin RP con valor o sin valor final no hay aviso.
+     */
+    public List<String> advertenciaRpValorFinal(ContratoEntity contrato, ResumenContratoDTORespuesta resumen) {
+        BigDecimal suma = rpRepositorio.sumarValor(contrato.getId());
+        BigDecimal valorFinal = resumen.getValorFinal();
+        if (suma == null || valorFinal == null) {
+            return List.of();
+        }
+        int comparacion = suma.compareTo(valorFinal);
+        if (comparacion < 0) {
+            return List.of("La suma de los RP (" + dinero(suma) + ") es menor que el valor final del contrato ("
+                    + dinero(valorFinal) + ")");
+        }
+        if (comparacion > 0) {
+            return List.of("La suma de los RP (" + dinero(suma) + ") supera el valor final del contrato ("
+                    + dinero(valorFinal) + ")");
+        }
+        return List.of();
+    }
+
+    /**
+     * Aviso (no bloquea) si la suma de los RP con valor supera la de los CDP con valor. Sin RP o sin
+     * CDP con valor no hay aviso. También se revisa al guardar un CDP: uno editado puede quedar debajo.
+     */
+    public List<String> advertenciaRpSuperaCdp(ContratoEntity contrato) {
+        BigDecimal rp = rpRepositorio.sumarValor(contrato.getId());
+        BigDecimal cdp = cdpRepositorio.sumarValor(contrato.getId());
+        if (rp == null || cdp == null || rp.compareTo(cdp) <= 0) {
+            return List.of();
+        }
+        return List.of("La suma de los RP (" + dinero(rp) + ") supera la suma de los CDP (" + dinero(cdp) + ")");
     }
 
     /** Aviso (no bloquea) si las adiciones en valor superan el 50 % del valor inicial (límite de la Ley 80). */

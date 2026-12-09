@@ -3,7 +3,9 @@ package co.edu.unicauca.contratacionvri.contrato;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -99,6 +101,62 @@ class ContratoDetalleTest extends ContratoPruebaBase {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.advertencias", empty()));
             mvc.perform(get(url(c, "cdp"))).andExpect(jsonPath("$[*].numero", contains("CDP-BASE", "CDP-1234", "CDP-1290")));
+        }
+
+        /** Valor final del contrato en ejecución: 10.000.000 (sin adiciones). RP-BASE y CDP-BASE no tienen valor. */
+        @Test
+        void avisaSiLaSumaDeLosRpEsDistintaDelValorFinal() throws Exception {
+            long c = contratoEnEjecucion();
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-1", "valor", 6000000))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", contains(
+                            "La suma de los RP (6000000) es menor que el valor final del contrato (10000000)")));
+
+            // Igual al valor final: sin aviso.
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-2", "valor", 4000000))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", empty()));
+            mvc.perform(get(URL + "/" + c)).andExpect(jsonPath("$.advertencias[*]", not(hasItem(containsString("La suma de los RP")))));
+
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-3", "valor", 1))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", contains(
+                            "La suma de los RP (10000001) supera el valor final del contrato (10000000)")));
+            mvc.perform(get(URL + "/" + c)).andExpect(jsonPath("$.advertencias",
+                    hasItem("La suma de los RP (10000001) supera el valor final del contrato (10000000)")));
+        }
+
+        @Test
+        void avisaSiLosRpSuperanLosCdp() throws Exception {
+            long c = contratoEnEjecucion();
+            long cdp = idDe(enviar("POST", url(c, "cdp"), Map.of("numero", "CDP-1", "valor", 10000000))
+                    .andExpect(jsonPath("$.advertencias", empty())));
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-1", "valor", 10000000))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", empty()));
+
+            // Un CDP editado puede quedar por debajo de los RP: el aviso sale al guardar el CDP.
+            enviar("PUT", url(c, "cdp/" + cdp), Map.of("numero", "CDP-1", "valor", 8000000))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.advertencias", contains(
+                            "La suma de los CDP (8000000) es menor que el valor final del contrato (10000000)",
+                            "La suma de los RP (10000000) supera la suma de los CDP (8000000)")));
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-2", "valor", 500000))
+                    .andExpect(jsonPath("$.advertencias", contains(
+                            "La suma de los RP (10500000) supera el valor final del contrato (10000000)",
+                            "La suma de los RP (10500000) supera la suma de los CDP (8000000)")));
+            mvc.perform(get(URL + "/" + c)).andExpect(jsonPath("$.advertencias",
+                    hasItem("La suma de los RP (10500000) supera la suma de los CDP (8000000)")));
+        }
+
+        @Test
+        void losRpSinValorNoGeneranAvisos() throws Exception {
+            long c = contratoEnEjecucion();
+            enviar("POST", url(c, "cdp"), Map.of("numero", "CDP-1", "valor", 100));
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-1"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", empty()));
+            mvc.perform(get(URL + "/" + c)).andExpect(jsonPath("$.advertencias[*]", not(hasItem(containsString("La suma de los RP")))));
         }
 
         @Test
@@ -390,6 +448,23 @@ class ContratoDetalleTest extends ContratoPruebaBase {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.advertencias[0]").value(containsString("superan el 50 % del valor inicial")));
             mvc.perform(get(URL + "/" + c)).andExpect(jsonPath("$.advertencias[0]").value(containsString("superan el 50 %")));
+        }
+
+        @Test
+        void unaAdicionEnValorAvisaSiLosRpQuedanDistintosDelValorFinal() throws Exception {
+            long c = contratoEnEjecucion();
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-1", "valor", 10000000))
+                    .andExpect(jsonPath("$.advertencias", empty()));
+            enviar("POST", url(c, "modificaciones"), adicion(enValor, 2000000, null, fecha(6, 1)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", contains(
+                            "La suma de los RP (10000000) es menor que el valor final del contrato (12000000)")));
+            // Con el RP de la adición la suma vuelve a cuadrar; una adición solo en tiempo no cambia el valor final.
+            enviar("POST", url(c, "rp"), Map.of("numero", "RP-2", "valor", 2000000))
+                    .andExpect(jsonPath("$.advertencias", empty()));
+            enviar("POST", url(c, "modificaciones"), adicion(enTiempo, null, 10, fecha(6, 2)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.advertencias", empty()));
         }
 
         @Test
