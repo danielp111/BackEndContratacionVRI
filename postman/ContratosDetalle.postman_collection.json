@@ -1816,7 +1816,7 @@
           }
         },
         {
-          "name": "4.2b Una adición en valor no supera el 50 % del valor inicial",
+          "name": "4.2b La suma de las adiciones en valor no supera el 50 % del valor inicial",
           "event": [
             {
               "listen": "test",

@@ -25,9 +25,15 @@ public interface ModificacionRepositorio extends JpaRepository<ModificacionEntit
 
     Optional<ModificacionEntity> findByIdAndContratoId(Long id, Long contratoId);
 
-    /** La mayor adición en valor del contrato (null si no tiene): tope del 50 % del valor inicial. */
-    @Query("SELECT MAX(m.valor) FROM ModificacionEntity m WHERE m.contrato.id = :contratoId")
-    BigDecimal mayorValor(@Param("contratoId") Long contratoId);
+    /**
+     * Suma de las adiciones en valor del contrato, sin contar la de id idExcluir (la que se edita; null
+     * = todas). Null si no hay ninguna con valor. Tope: el 50 % del valor inicial.
+     */
+    @Query("""
+            SELECT SUM(m.valor) FROM ModificacionEntity m
+            WHERE m.contrato.id = :contratoId AND (:idExcluir IS NULL OR m.id <> :idExcluir)
+            """)
+    BigDecimal sumarValor(@Param("contratoId") Long contratoId, @Param("idExcluir") Long idExcluir);
 
     /** Filas [contratoId, suma de valores, suma de días] de los contratos dados. */
     @Query("""

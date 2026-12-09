@@ -83,7 +83,7 @@ public class ModificacionServicio {
         }
         exigir(enValor, p.getValor() != null, tipo, "el valor");
         exigir(enTiempo, p.getDias() != null, tipo, "los días");
-        ContratoDetalleSoporte.noSuperaLaMitad(p.getValor(), contrato.getValorInicial(), "de la adición");
+        soporte.validarSumaAdiciones(contrato, m.getId(), p.getValor());
         ContratoDetalleSoporte.noAnteriorA(p.getFecha(), "de la modificación", contrato.getFechaSuscripcion(), "suscripción");
 
         m.setTipoAdicion(tipo);
