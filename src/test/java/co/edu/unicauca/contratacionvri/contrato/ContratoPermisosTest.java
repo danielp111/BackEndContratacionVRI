@@ -117,6 +117,37 @@ class ContratoPermisosTest extends ContratoPruebaBase {
     }
 
     @Test
+    void laTerminacionYLaTerminacionPactadaSoloLasRegistraElAdmin() throws Exception {
+        comoUsuario(usuarioPruebas);
+        Map<String, Object> enEjecucion = completo();
+        enEjecucion.put("fechaSuscripcion", fecha(1, 10));
+        enEjecucion.put("fechaInicio", fecha(1, 15));
+        long id = crearSuscritoId(enEjecucion);
+
+        comoUsuario(laura.getUsuario());
+        Map<String, Object> conTerminacion = new java.util.LinkedHashMap<>(enEjecucion);
+        conTerminacion.put("fechaTerminacion", fecha(12, 31));
+        enviar("PUT", URL + "/" + id, conTerminacion)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value(containsString("solo las registra el administrador")));
+        Map<String, Object> conPactada = new java.util.LinkedHashMap<>(enEjecucion);
+        conPactada.put("fechaTerminacionPactada", fecha(5, 15));
+        enviar("PUT", URL + "/" + id, conPactada).andExpect(status().isForbidden());
+
+        // El ADMIN sí; luego el abogado guarda otros cambios reenviándolas sin cambiar.
+        comoUsuario(usuarioPruebas);
+        conTerminacion.put("fechaTerminacionPactada", fecha(5, 15));
+        enviar("PUT", URL + "/" + id, conTerminacion).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaTerminacion").value(fecha(12, 31)))
+                .andExpect(jsonPath("$.fechaTerminacionPactada").value(fecha(5, 15)));
+        comoUsuario(laura.getUsuario());
+        conTerminacion.put("objeto", "Objeto corregido por la abogada");
+        enviar("PUT", URL + "/" + id, conTerminacion).andExpect(status().isOk());
+        // Tampoco puede quitarlas.
+        enviar("PUT", URL + "/" + id, enEjecucion).andExpect(status().isForbidden());
+    }
+
+    @Test
     void unUsuarioAbogadoSinDatosDeAbogadoNoVeContratos() throws Exception {
         comoUsuario(usuario("sin.datos@unicauca.edu.co", Rol.ABOGADO));
         mvc.perform(get(URL)).andExpect(status().isForbidden())
