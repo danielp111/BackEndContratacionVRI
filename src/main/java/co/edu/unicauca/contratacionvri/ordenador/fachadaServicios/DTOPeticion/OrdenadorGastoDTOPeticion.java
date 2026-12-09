@@ -41,6 +41,10 @@ public class OrdenadorGastoDTOPeticion {
     @NotNull(message = "La fecha desde es obligatoria")
     private LocalDate fechaDesde;
 
-    /** Opcional: vacía mientras el periodo sigue abierto. */
+    /**
+     * Obligatoria al crear y al actualizar: último día en que firma. Los periodos abiertos de la carga
+     * inicial (fecha_hasta nula) se siguen leyendo, pero al editarlos hay que cerrarlos.
+     */
+    @NotNull(message = "La fecha hasta es obligatoria")
     private LocalDate fechaHasta;
 }

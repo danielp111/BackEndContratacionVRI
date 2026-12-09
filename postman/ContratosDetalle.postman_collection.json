@@ -716,7 +716,7 @@
             "url": "{{baseUrl}}/ordenadores-gasto",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"terceroId\": {{supervisor2Id}},\n  \"cargo\": \"Vicerrector de prueba D{{sufijo}}\",\n  \"fechaDesde\": \"{{anio}}-01-01\"\n}"
+              "raw": "{\n  \"terceroId\": {{supervisor2Id}},\n  \"cargo\": \"Vicerrector de prueba D{{sufijo}}\",\n  \"fechaDesde\": \"{{anio}}-01-01\",\n  \"fechaHasta\": \"{{anio}}-12-31\"\n}"
             }
           }
         },

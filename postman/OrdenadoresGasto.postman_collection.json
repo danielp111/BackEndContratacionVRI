@@ -158,11 +158,11 @@
                   "    pm.expect(o.cedula).to.eql('5' + sufijo);",
                   "    pm.expect(o.tipoIdentificacion).to.eql('3 CÉDULA DE CIUDADANÍA');",
                   "});",
-                  "pm.test('Cargo limpio, no delegado, periodo abierto', () => {",
+                  "pm.test('Cargo limpio, no delegado, con su fecha hasta', () => {",
                   "    pm.expect(o.cargo).to.eql('Vicerrectora de Prueba O' + sufijo);",
                   "    pm.expect(o.esDelegado).to.be.false;",
                   "    pm.expect(o.fechaDesde).to.eql('2030-01-01');",
-                  "    pm.expect(o.fechaHasta).to.be.null;",
+                  "    pm.expect(o.fechaHasta).to.eql('2031-12-31');",
                   "    pm.expect(o.activo).to.be.true;",
                   "});",
                   "pm.test('Aún no vigente hoy (empieza en 2030)', () => pm.expect(o.vigente).to.be.false);",
@@ -174,7 +174,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"  Vicerrectora   de Prueba O{{sufijo}} \",\n  \"fechaDesde\": \"2030-01-01\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"  Vicerrectora   de Prueba O{{sufijo}} \",\n  \"fechaDesde\": \"2030-01-01\",\n  \"fechaHasta\": \"2031-12-31\"\n}" },
             "url": "{{baseUrl}}/ordenadores-gasto"
           }
         },
@@ -195,7 +195,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"VICERRECTORA DE PRUEBA O{{sufijo}}\",\n  \"fechaDesde\": \"2030-06-01\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"VICERRECTORA DE PRUEBA O{{sufijo}}\",\n  \"fechaDesde\": \"2030-06-01\",\n  \"fechaHasta\": \"2030-12-31\"\n}" },
             "url": "{{baseUrl}}/ordenadores-gasto"
           }
         },
@@ -262,7 +262,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"Rectora Delegataria O{{sufijo}}\",\n  \"esDelegado\": true,\n  \"fechaDesde\": \"2028-01-01\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"Rectora Delegataria O{{sufijo}}\",\n  \"esDelegado\": true,\n  \"fechaDesde\": \"2028-01-01\",\n  \"fechaHasta\": \"2028-12-31\"\n}" },
             "url": "{{baseUrl}}/ordenadores-gasto"
           }
         },
@@ -283,7 +283,7 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{empresaId}},\n  \"cargo\": \"Rector\",\n  \"fechaDesde\": \"2028-01-01\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{empresaId}},\n  \"cargo\": \"Rector\",\n  \"fechaDesde\": \"2028-01-01\",\n  \"fechaHasta\": \"2028-12-31\"\n}" },
             "url": "{{baseUrl}}/ordenadores-gasto"
           }
         },
@@ -297,10 +297,11 @@
                 "exec": [
                   "pm.test('Responde 400', () => pm.response.to.have.status(400));",
                   "const e = pm.response.json();",
-                  "pm.test('Detalla tercero, cargo y fecha desde', () => {",
+                  "pm.test('Detalla tercero, cargo y fechas desde y hasta', () => {",
                   "    pm.expect(e.errores).to.have.property('terceroId');",
                   "    pm.expect(e.errores.cargo).to.eql('El cargo es obligatorio');",
                   "    pm.expect(e.errores.fechaDesde).to.eql('La fecha desde es obligatoria');",
+                  "    pm.expect(e.errores.fechaHasta).to.eql('La fecha hasta es obligatoria');",
                   "});"
                 ]
               }
@@ -319,7 +320,7 @@
       "name": "02 Listar",
       "item": [
         {
-          "name": "2.1 Vigentes el 1 de enero de 2030 (borde del periodo abierto)",
+          "name": "2.1 Vigentes el 1 de enero de 2030 (borde del periodo)",
           "event": [
             {
               "listen": "test",
@@ -450,7 +451,7 @@
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"Vicerrectora de Prueba O{{sufijo}}\",\n  \"esDelegado\": true,\n  \"actoDelegacion\": \"  Resolución   0123 del 2 de enero de 2030 \",\n  \"fechaDesde\": \"2030-01-01\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"Vicerrectora de Prueba O{{sufijo}}\",\n  \"esDelegado\": true,\n  \"actoDelegacion\": \"  Resolución   0123 del 2 de enero de 2030 \",\n  \"fechaDesde\": \"2030-01-01\",\n  \"fechaHasta\": \"2031-12-31\"\n}" },
             "url": "{{baseUrl}}/ordenadores-gasto/{{ordenadorId}}"
           }
         },
@@ -513,7 +514,7 @@
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"X\",\n  \"fechaDesde\": \"2030-01-01\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"terceroId\": {{terceroId}},\n  \"cargo\": \"X\",\n  \"fechaDesde\": \"2030-01-01\",\n  \"fechaHasta\": \"2030-12-31\"\n}" },
             "url": "{{baseUrl}}/ordenadores-gasto/999999999"
           }
         }
