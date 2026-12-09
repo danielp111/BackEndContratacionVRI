@@ -79,34 +79,48 @@ public class ContratoDetalleSoporte {
     }
 
     /**
-     * Tope del anticipo y de cada adición en valor: no superan el 50 % del valor inicial del contrato
-     * (valor sin IVA + IVA). Sin valor o sin valor inicial no hay nada que comparar.
+     * Tope del anticipo y de la suma de las adiciones en valor: no superan el 50 % del valor inicial del
+     * contrato (valor sin IVA + IVA). Sin valor o sin valor inicial no hay nada que comparar. El sujeto
+     * abre el mensaje ("El valor del anticipo", "La suma de las adiciones en valor").
      */
-    public static void noSuperaLaMitad(BigDecimal valor, BigDecimal valorInicial, String que) {
+    public static void noSuperaLaMitad(BigDecimal valor, BigDecimal valorInicial, String sujeto) {
         if (valor == null || valorInicial == null) {
             return;
         }
         BigDecimal tope = valorInicial.multiply(MITAD);
         if (valor.compareTo(tope) > 0) {
-            throw new ReglaNegocioException("El valor " + que + " (" + dinero(valor) + ") no puede superar el 50 % "
+            throw new ReglaNegocioException(sujeto + " (" + dinero(valor) + ") no puede superar el 50 % "
                     + "del valor inicial del contrato (" + dinero(tope) + " de " + dinero(valorInicial) + ")");
         }
     }
 
     /**
-     * Al cambiar el valor sin IVA o el IVA, ninguna adición en valor ya registrada puede quedar por
-     * encima del 50 % del nuevo valor inicial (el anticipo se valida al asignar el presupuesto).
+     * La suma de las adiciones en valor del contrato, con el valor que tendría la adición que se crea
+     * (adicionId null) o se edita, no supera el 50 % del valor inicial.
+     */
+    public void validarSumaAdiciones(ContratoEntity contrato, Long adicionId, BigDecimal valor) {
+        BigDecimal otras = modificacionRepositorio.sumarValor(contrato.getId(), adicionId);
+        if (valor == null && otras == null) {
+            return;
+        }
+        BigDecimal suma = (otras == null ? BigDecimal.ZERO : otras).add(valor == null ? BigDecimal.ZERO : valor);
+        noSuperaLaMitad(suma, contrato.getValorInicial(), "La suma de las adiciones en valor");
+    }
+
+    /**
+     * Al cambiar el valor sin IVA o el IVA, la suma de las adiciones en valor ya registradas no puede
+     * quedar por encima del 50 % del nuevo valor inicial (el anticipo se valida al asignar el presupuesto).
      */
     public void validarAdicionesContraValorInicial(ContratoEntity contrato) {
         BigDecimal inicial = contrato.getValorInicial();
         if (inicial == null || contrato.getId() == null) {
             return;
         }
-        BigDecimal mayor = modificacionRepositorio.mayorValor(contrato.getId());
-        if (mayor != null && mayor.compareTo(inicial.multiply(MITAD)) > 0) {
+        BigDecimal suma = modificacionRepositorio.sumarValor(contrato.getId(), null);
+        if (suma != null && suma.compareTo(inicial.multiply(MITAD)) > 0) {
             throw new ReglaNegocioException("El valor inicial del contrato (" + dinero(inicial) + ") no puede quedar por "
-                    + "debajo del doble de su mayor adición en valor (" + dinero(mayor) + "): cada adición en valor "
-                    + "no puede superar el 50 % del valor inicial");
+                    + "debajo del doble de la suma de sus adiciones en valor (" + dinero(suma) + "): las adiciones "
+                    + "en valor no pueden superar el 50 % del valor inicial");
         }
     }
 
@@ -182,7 +196,10 @@ public class ContratoDetalleSoporte {
         return List.of("La suma de los RP (" + dinero(rp) + ") supera la suma de los CDP (" + dinero(cdp) + ")");
     }
 
-    /** Aviso (no bloquea) si las adiciones en valor superan el 50 % del valor inicial (límite de la Ley 80). */
+    /**
+     * Aviso (no bloquea) si las adiciones en valor superan el 50 % del valor inicial. Ya no se pueden
+     * registrar así ({@link #validarSumaAdiciones}); el aviso queda para los contratos guardados antes.
+     */
     public List<String> advertenciaAdiciones(ResumenContratoDTORespuesta resumen) {
         BigDecimal inicial = resumen.getValorInicial();
         BigDecimal adiciones = resumen.getAdicionesValor();

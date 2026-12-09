@@ -380,7 +380,7 @@ public class ContratoServicioImpl implements IContratoServicio {
         if (!hayValor) {
             throw new ReglaNegocioException("El anticipo '" + tipo.getEtiqueta() + "' exige su valor");
         }
-        ContratoDetalleSoporte.noSuperaLaMitad(valor, valorInicial, "del anticipo");
+        ContratoDetalleSoporte.noSuperaLaMitad(valor, valorInicial, "El valor del anticipo");
         return valor;
     }
 
