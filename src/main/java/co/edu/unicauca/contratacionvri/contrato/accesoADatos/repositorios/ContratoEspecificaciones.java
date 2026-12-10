@@ -44,6 +44,11 @@ public final class ContratoEspecificaciones {
             Long claseContratoId,
             Long responsableId,
             String contratista,
+            /**
+             * Parte del objeto o del número heredado, ya escapada para LIKE. El buscador del listado
+             * envía aquí lo que no empieza por un dígito, y los números heredados tienen formatos libres
+             * ("CONV-07 de 2015").
+             */
             String texto,
             LocalDate inicioDesde,
             LocalDate inicioHasta,
@@ -68,7 +73,11 @@ public final class ContratoEspecificaciones {
                         cb.like(cb.lower(t.get("nombreCompleto")), "%" + c.contratista().toLowerCase(Locale.ROOT) + "%", ESCAPE)));
             }
             if (c.texto() != null) {
-                p.add(cb.like(cb.lower(root.get("objeto")), "%" + c.texto().toLowerCase(Locale.ROOT) + "%", ESCAPE));
+                // Un contrato sin número heredado (columna nula) solo coincide por el objeto.
+                String patron = "%" + c.texto().toLowerCase(Locale.ROOT) + "%";
+                p.add(cb.or(
+                        cb.like(cb.lower(root.get("objeto")), patron, ESCAPE),
+                        cb.like(cb.lower(root.get("numeroHeredado")), patron, ESCAPE)));
             }
             rango(p, cb, root.get("fechaInicio"), c.inicioDesde(), c.inicioHasta());
             rango(p, cb, root.get("fechaTerminacion"), c.terminacionDesde(), c.terminacionHasta());

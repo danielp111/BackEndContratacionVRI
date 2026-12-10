@@ -187,6 +187,51 @@ class ContratoMigradoTest extends ContratoPruebaBase {
     }
 
     @Test
+    void elTextoBuscaEnElObjetoYEnElNumeroHeredado() throws Exception {
+        Map<String, Object> m = migrado(2015, null, "CONV-37829953 de 2015");
+        m.put("objeto", "Convenio de cooperación con el museo regional");
+        long heredado = id(enviar("POST", MIGRADOS, m).andExpect(status().isCreated()));
+        Map<String, Object> conConsecutivo = migrado(ANIO - 1, 4, null);
+        conConsecutivo.put("objeto", "Suministro de reactivos para el laboratorio");
+        long migrado = id(enviar("POST", MIGRADOS, conConsecutivo).andExpect(status().isCreated()));
+        Map<String, Object> otro = minimo();
+        otro.put("objeto", "Mantenimiento del laboratorio de suelos");
+        long nuevo = crearContratoId(otro);
+
+        // El número heredado completo, parte de él y sin distinguir mayúsculas.
+        for (String texto : new String[] { "CONV-37829953 de 2015", "CONV-37829953", "conv-378" }) {
+            mvc.perform(get(URL).param("texto", texto))
+                    .andExpect(jsonPath("$.totalElementos").value(1))
+                    .andExpect(jsonPath("$.contenido[0].id").value(heredado));
+        }
+        // Una palabra del objeto sigue encontrando contratos normales y migrados.
+        mvc.perform(get(URL).param("texto", "LABORATORIO"))
+                .andExpect(jsonPath("$.totalElementos").value(2))
+                .andExpect(jsonPath("$.contenido[*].id").value(org.hamcrest.Matchers.containsInAnyOrder((int) migrado, (int) nuevo)));
+        mvc.perform(get(URL).param("texto", "museo regional"))
+                .andExpect(jsonPath("$.contenido[0].id").value(heredado))
+                .andExpect(jsonPath("$.totalElementos").value(1));
+        // Lo que no está ni en el objeto ni en el número heredado.
+        mvc.perform(get(URL).param("texto", "CONV-99999")).andExpect(jsonPath("$.totalElementos").value(0));
+        // Los comodines del usuario se escapan: no coinciden con todo.
+        mvc.perform(get(URL).param("texto", "%")).andExpect(jsonPath("$.totalElementos").value(0));
+        mvc.perform(get(URL).param("texto", "_")).andExpect(jsonPath("$.totalElementos").value(0));
+        mvc.perform(get(URL).param("texto", "CONV%2015")).andExpect(jsonPath("$.totalElementos").value(0));
+        mvc.perform(get(URL).param("texto", "CONV_37829953")).andExpect(jsonPath("$.totalElementos").value(0));
+        // Número y texto juntos se combinan con AND.
+        mvc.perform(get(URL).param("numero", "6.1-17.13/001").param("texto", "laboratorio"))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.contenido[0].id").value(nuevo));
+        mvc.perform(get(URL).param("numero", "6.1-17.13/001").param("texto", "CONV-378"))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+        mvc.perform(get(URL).param("numero", "de 2015").param("texto", "museo"))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.contenido[0].id").value(heredado));
+        mvc.perform(get(URL).param("numero", "de 2015").param("texto", "laboratorio"))
+                .andExpect(jsonPath("$.totalElementos").value(0));
+    }
+
+    @Test
     void elSireciReportaElNumeroHeredadoTalCual() throws Exception {
         long heredado = id(migrar(2015, null, "11 de 2015").andExpect(status().isCreated()));
         long anterior = id(migrar(ANIO - 1, 3, null).andExpect(status().isCreated()));
